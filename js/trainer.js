@@ -9,7 +9,7 @@ import {
   buyShop, sellUnit, sellValue, moveUnit, unitsAt, BOARD_ROWS, BOARD_COLS, BENCH, START_HP, buildSchedule,
 } from './trainer-sim.js';
 import { esc, placeBadge, iconSrc, initials, icon, trait as traitBadge } from './ui.js';
-import { indexRoster, synergies, advancingTraits, mergeRoster, goldBand, traitCounts } from './trainer-roster.js';
+import { indexRoster, synergies, advancingTraits, mergeRoster, goldBand, traitCounts, TFT_SET } from './trainer-roster.js';
 
 const STORE_KEY = 'tactics.trainer.runs.v2';
 function loadRuns() {
@@ -59,6 +59,7 @@ async function boot() {
   let liveRoster = null;
   let fallback = null;
   try { liveRoster = (await import('../assets/tft/roster.js')).ROSTER; } catch { /* no build roster */ }
+  if (liveRoster && liveRoster.set !== TFT_SET) liveRoster = null; // stale build from another set
   try { const r = await fetch('data/trainer-roster.json'); if (r.ok) fallback = await r.json(); } catch { /* none */ }
   let full = mergeRoster(liveRoster, fallback);
   if (!full?.champions?.length) {
@@ -68,6 +69,7 @@ async function boot() {
   const idx = indexRoster(full);
   const roster = full.champions.map((c) => ({ name: c.name, cost: c.cost }));
   const set = full.set;
+  $('#setlabel').textContent = `Set ${set ?? TFT_SET}`;
   const slugs = Object.keys(data.players || {}).length ? Object.keys(data.players) : ['nat', 'allison'];
   const labelOf = (s) => data.players?.[s]?.label || s;
   const state = { as: slugs.includes(params.get('as')) ? params.get('as') : slugs[0], game: null, runs: loadRuns(), recorded: false, sel: null, scout: null };

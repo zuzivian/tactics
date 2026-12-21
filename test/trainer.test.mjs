@@ -376,7 +376,7 @@ test('partner habits and roster come from their data', () => {
 
 import {
   rosterFromDdragon, rosterFromCdragon, rosterFromGames as fallbackRoster, mergeRoster, indexRoster, traitCounts,
-  traitStatus, synergies, advancingTraits, goldBand,
+  traitStatus, synergies, advancingTraits, goldBand, TFT_SET,
 } from '../js/trainer-roster.js';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -499,7 +499,8 @@ test('fallback roster inference: traits that travel with a unit, unique traits, 
     a: board([['Ann', 1], ['Bo', 2]], [{ name: 'Arc', units: 2, tier: 1 }, { name: 'Ann (unique)', units: 1, tier: 1 }]),
     b: board([['Cy', 3], ['Bo', 2]], [{ name: 'Guard', units: 2 + (i % 2) * 2, tier: 1 + (i % 2) }]),
   } }));
-  const r = fallbackRoster(gamesFix);
+  assert.equal(fallbackRoster(gamesFix), null, 'pinned to set 19 by default');
+  const r = fallbackRoster(gamesFix, { set: 20 });
   assert.equal(r.set, 20);
   const ann = r.champions.find((c) => c.name === 'Ann');
   assert.ok(ann.traits.includes('Ann (unique)'));
@@ -583,4 +584,44 @@ test('build: CommunityDragon roster when it answers, Data Dragon fields when it 
   assert.equal(off.roster.source, 'Data Dragon');
   const thin = await run({ setData: [{ number: 19, champions: [{ name: 'Ann', cost: 1, traits: ['Arc'] }] }] });
   assert.equal(thin.roster.source, 'Data Dragon');
+});
+
+test('set pin: Set 19 by default; CommunityDragon picks the standard 19 entry over 20 and 19-event', () => {
+  assert.equal(TFT_SET, 19);
+  const five = (p, traits = ['Arc']) => [1, 2, 3, 4, 5, 1].map((c, i) => ({ name: `${p}${i}`, cost: c, traits }));
+  const json = { setData: [
+    { number: 20, mutator: 'TFTSet20', champions: five('Next'), traits: [] },
+    { number: 19, mutator: 'TFTSet19_Event', champions: [...five('Evt'), ...five('EvtB')], traits: [] },
+    { number: 19, mutator: 'TFTSet19', champions: five('Std'), traits: [{ name: 'Arc', effects: [{ minUnits: 2 }] }] },
+    { number: 19, mutator: 'TFTSet19_Revival', champions: five('Rev'), traits: [] },
+    { number: 1, mutator: 'TFTTutorial', champions: five('Tut'), traits: [] },
+  ] };
+  const r = rosterFromCdragon(json);
+  assert.deepEqual([r.set, r.mutator], [19, 'TFTSet19']);
+  assert.ok(r.champions.every((c) => c.name.startsWith('Std')));
+  assert.equal(rosterFromCdragon(json, { set: 20 }).mutator, 'TFTSet20');
+  assert.equal(rosterFromCdragon({ setData: [json.setData[0]] }), null, 'no set 19 entry -> null, not set 20');
+  // Without a standard mutator, a non-variant entry beats an event one.
+  const noStd = { setData: [json.setData[1], { number: 19, mutator: 'Set19Core', champions: five('Core'), traits: [] }] };
+  assert.equal(rosterFromCdragon(noStd).mutator, 'Set19Core');
+});
+
+test('set pin: Data Dragon keeps only TFT19_ champions and traits', () => {
+  const champ = { data: {
+    a: { id: 'TFT19_Ann', name: 'Ann', tier: 1 },
+    b: { id: 'TFT20_Pbe', name: 'Pbe', tier: 2 },
+    c: { id: 'TFTEvent19_Odd', name: 'Odd', tier: 3 },
+    d: { id: 'TFT9_Old', name: 'Old', tier: 1 },
+  } };
+  const trait = { data: { x: { id: 'TFT19_Arc', name: 'Arc' }, y: { id: 'TFT20_New', name: 'New' } } };
+  const r = rosterFromDdragon(champ, trait);
+  assert.deepEqual([r.set, r.champions.map((c) => c.name), r.traits.map((t) => t.name)], [19, ['Ann'], ['Arc']]);
+  assert.equal(rosterFromDdragon({ data: { b: champ.data.b } }, trait), null);
+});
+
+test('set pin: fallback roster uses set 19 games only', () => {
+  const g = (set, name) => ({ set, mode: 'doubleup', players: { a: { units: [{ name, cost: 1 }], traits: [] } } });
+  const r = fallbackRoster([g(19, 'Keep'), g(20, 'Drop'), g(19, 'Keep2'), { ...g(19, 'Rev'), mode: 'revival' }]);
+  assert.deepEqual(r.champions.map((c) => c.name).sort(), ['Keep', 'Keep2']);
+  assert.equal(r.set, 19);
 });

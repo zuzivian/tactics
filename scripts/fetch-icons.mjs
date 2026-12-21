@@ -18,7 +18,7 @@
 // fall back to a coloured hex with initials in the UI.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { prettyUnit, prettyTrait, prettyItem, prettyAugment } from './lib/normalize.mjs';
-import { rosterFromDdragon, rosterFromCdragon } from '../js/trainer-roster.js';
+import { rosterFromDdragon, rosterFromCdragon, TFT_SET } from '../js/trainer-roster.js';
 
 // Trainer roster data (traits, abilities, trait breakpoints) comes from
 // CommunityDragon's datamined game data, at BUILD time only, under the same fan
@@ -158,16 +158,18 @@ export async function fetchIcons({ root = ROOT, version: pinned = process.env.DD
     // Trainer roster for the current set. A failure here never blocks icons.
     let roster = null;
     try {
-      try { roster = rosterFromDdragon(raw.champion, raw.trait); } catch (err) { log(`Data Dragon roster skipped: ${err.message}`); }
+      const set = Number(process.env.TFT_SET) || TFT_SET;
+      log(`roster: pinned to set ${set}`);
+      try { roster = rosterFromDdragon(raw.champion, raw.trait, { set }); } catch (err) { log(`Data Dragon roster skipped: ${err.message}`); }
       if (process.env.TFT_ROSTER_CDRAGON !== '0' && !late()) {
         try {
-          const cd = rosterFromCdragon(await getJson(fetchImpl, CDRAGON, Math.min(CDRAGON_TIMEOUT_MS, Math.max(1000, deadline - Date.now()))));
+          const cd = rosterFromCdragon(await getJson(fetchImpl, CDRAGON, Math.min(CDRAGON_TIMEOUT_MS, Math.max(1000, deadline - Date.now()))), { set });
           if (cd && cd.champions.length >= 20 && cd.champions.filter((c) => c.traits.length).length >= 10) roster = cd;
           else log('CommunityDragon roster too thin; keeping Data Dragon fields');
         } catch (err) { log(`CommunityDragon roster skipped: ${err.message}`); }
       }
       if (roster) addRosterNames(wanted, roster);
-      log(`roster: ${roster ? `${roster.source}, set ${roster.set}, ${roster.champions.length} champions, ${roster.champions.filter((c) => c.traits.length).length} with traits` : 'none'}`);
+      log(`roster: ${roster ? `${roster.source}, set ${roster.set}${roster.mutator ? ` (mutator ${roster.mutator})` : ''}, ${roster.champions.length} champions, ${roster.champions.filter((c) => c.traits.length).length} with traits` : 'none'}`);
     } catch (err) { log(`roster skipped: ${err.message}`); roster = null; }
     writeRoster(version, roster);
     const { matched, missing } = plan(wanted, indexes);
