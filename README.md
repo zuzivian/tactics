@@ -4,7 +4,7 @@ A personal, post-game TFT coach for a Double Up duo. Static site, no accounts, n
 
 - **Debrief** (`index.html`): per-game and trend debrief: team and individual placement, elimination time, level against survival, unspent gold, contested units, items parked on cheap units, augment/trait outcomes, and a rules-based "your habits" panel with cited games.
 - **Game plan** (`plan.html`): a static pre-game card. Each player's best comps (by core trait and usual carry, with avg placement, top-4 rate and n), 2–3 comp pairs that share no core units in the Double Up pool (ranked with a small-sample penalty), and 3 duo-habit reminders. Built once on load; nothing updates during a game.
-- Trainer: planned.
+- **Trainer** (`trainer.html`): out-of-game econ puzzles. Pick Roll / Level / Save (and whether to send a spare unit to your partner) and get scored against standard heuristics: interest breakpoints, level timings, team-HP roll-down thresholds, Double Up staggering. 30 hand-written scenarios (`data/scenarios.json`) plus spots rebuilt from your worst Double Up games. Score and streak stay in localStorage.
 
 ## How it works
 

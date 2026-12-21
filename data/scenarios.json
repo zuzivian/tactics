@@ -1,5 +1,5 @@
 {
- "note": "Hand-written core set for trainer.html. answer/alt/send are the expected results of the rules engine in js/trainer.js; test/trainer.test.mjs checks they agree.",
+ "note": "Hand-written core set for trainer.html. Double Up teams share one HP pool (teamHp). answer/alt/send are the expected results of the rules engine in js/trainer.js; test/trainer.test.mjs checks they agree.",
  "scenarios": [
   {
    "id": "e01",
@@ -7,19 +7,34 @@
    "title": "2-1 with a free level",
    "line": "standard",
    "stage": "2-1",
-   "hp": 100,
    "gold": 12,
    "level": 3,
    "levelCost": 4,
    "board": "ok",
-   "boardText": "Vi 2★, Darius 1★, Annie 1★",
+   "answer": "level",
+   "teamHp": 100,
    "partner": {
-    "hp": 100,
     "level": 3,
     "state": "stable",
     "note": "Even board, saving"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "e02",
@@ -27,20 +42,40 @@
    "title": "Loss streak at 2-2",
    "line": "standard",
    "stage": "2-2",
-   "hp": 84,
    "gold": 18,
    "level": 4,
    "levelCost": 8,
    "board": "weak",
-   "boardText": "Ziggs 1★, Garen 1★, Caitlyn 1★, Annie 1★",
    "streak": "loss 3",
+   "answer": "save",
+   "teamHp": 84,
    "partner": {
-    "hp": 88,
     "level": 4,
     "state": "stable",
     "note": "Also losing, holding gold"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Ziggs",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Garen",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Caitlyn",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "e03",
@@ -48,21 +83,41 @@
    "title": "Sitting on 28 at 2-3",
    "line": "standard",
    "stage": "2-3",
-   "hp": 90,
    "gold": 28,
    "level": 4,
    "levelCost": 6,
    "board": "ok",
-   "boardText": "Jinx 2★, Vi 1★, Darius 1★, Lux 1★",
+   "answer": "save",
+   "alt": [
+    "level"
+   ],
+   "teamHp": 90,
    "partner": {
-    "hp": 92,
     "level": 4,
     "state": "stable",
     "note": "Win streak"
    },
-   "answer": "save",
-   "alt": [
-    "level"
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Vi",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    }
    ]
   },
   {
@@ -71,19 +126,39 @@
    "title": "2-5 level timing",
    "line": "standard",
    "stage": "2-5",
-   "hp": 78,
    "gold": 32,
    "level": 4,
    "levelCost": 8,
    "board": "ok",
-   "boardText": "Caitlyn 2★, Vi 2★, Garen 1★, Annie 1★",
+   "answer": "level",
+   "teamHp": 78,
    "partner": {
-    "hp": 80,
     "level": 5,
     "state": "stable",
     "note": "Already level 5"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "e05",
@@ -91,22 +166,42 @@
    "title": "Win streak, 22 gold at 2-3",
    "line": "standard",
    "stage": "2-3",
-   "hp": 100,
    "gold": 22,
    "level": 4,
    "levelCost": 2,
    "board": "strong",
-   "boardText": "Ahri 2★, Vi 2★, Garen 2★, Lux 1★",
    "streak": "win 4",
+   "answer": "save",
+   "alt": [
+    "level"
+   ],
+   "teamHp": 96,
    "partner": {
-    "hp": 96,
     "level": 4,
     "state": "strong",
     "note": "Also streaking"
    },
-   "answer": "save",
-   "alt": [
-    "level"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    }
    ]
   },
   {
@@ -115,19 +210,44 @@
    "title": "Partner rolling at 2-6",
    "line": "standard",
    "stage": "2-6",
-   "hp": 70,
    "gold": 24,
    "level": 5,
    "levelCost": 20,
    "board": "ok",
-   "boardText": "Jinx 1★, Caitlyn 2★, Vi 1★, Darius 2★, Annie 1★",
+   "answer": "save",
+   "teamHp": 64,
    "partner": {
-    "hp": 64,
     "level": 5,
     "state": "rolling",
     "note": "Rolling down for a 2★ front line"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "e07",
@@ -135,18 +255,10 @@
    "title": "Spare Vi your partner wants",
    "line": "standard",
    "stage": "2-2",
-   "hp": 94,
    "gold": 14,
    "level": 4,
    "levelCost": 8,
    "board": "ok",
-   "boardText": "Lux 2★, Ziggs 1★, Annie 2★, Garen 1★",
-   "partner": {
-    "hp": 94,
-    "level": 4,
-    "state": "stable",
-    "note": "Playing Vi, holding 2 copies"
-   },
    "spare": {
     "unit": "Vi",
     "partnerNeeds": true,
@@ -154,7 +266,35 @@
     "note": "Your partner has two copies"
    },
    "answer": "save",
-   "send": true
+   "send": true,
+   "teamHp": 94,
+   "partner": {
+    "level": 4,
+    "state": "stable",
+    "note": "Playing Vi, holding 2 copies"
+   },
+   "units": [
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Ziggs",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    },
+    {
+     "name": "Garen",
+     "star": 1,
+     "cost": 3
+    }
+   ]
   },
   {
    "id": "e08",
@@ -162,18 +302,10 @@
    "title": "Copy of your own carry",
    "line": "standard",
    "stage": "2-5",
-   "hp": 88,
    "gold": 36,
    "level": 5,
    "levelCost": 20,
    "board": "ok",
-   "boardText": "Jinx 1★ (two on bench), Vi 2★, Caitlyn 1★, Darius 1★, Annie 1★",
-   "partner": {
-    "hp": 90,
-    "level": 5,
-    "state": "stable",
-    "note": "Would play Jinx too"
-   },
    "spare": {
     "unit": "Jinx",
     "partnerNeeds": true,
@@ -181,29 +313,88 @@
     "note": "Your third copy for Jinx 2★"
    },
    "answer": "save",
-   "send": false
+   "send": false,
+   "teamHp": 88,
+   "partner": {
+    "level": 5,
+    "state": "stable",
+    "note": "Would play Jinx too"
+   },
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Caitlyn",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ],
+   "boardNote": "Jinx: two on bench"
   },
   {
    "id": "e09",
    "phase": "early",
-   "title": "Stage 2 bleed, 14 HP lost per round",
+   "title": "Stage 2 bleed on a loss streak",
    "line": "standard",
    "stage": "2-6",
-   "hp": 58,
    "gold": 44,
    "level": 5,
    "levelCost": 20,
    "board": "weak",
-   "boardText": "Garen 1★, Annie 1★, Ziggs 1★, Lux 1★, Darius 1★",
    "streak": "loss 5",
+   "answer": "save",
+   "alt": [],
+   "teamHp": 58,
    "partner": {
-    "hp": 60,
     "level": 5,
     "state": "stable",
     "note": "Weak too"
    },
-   "answer": "save",
-   "alt": []
+   "units": [
+    {
+     "name": "Garen",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Ziggs",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    }
+   ]
   },
   {
    "id": "m01",
@@ -211,19 +402,44 @@
    "title": "3-2 timing at 30 gold",
    "line": "standard",
    "stage": "3-2",
-   "hp": 72,
    "gold": 30,
    "level": 5,
    "levelCost": 20,
    "board": "ok",
-   "boardText": "Caitlyn 2★, Vi 2★, Jinx 1★, Garen 1★, Lux 1★",
+   "answer": "level",
+   "teamHp": 72,
    "partner": {
-    "hp": 76,
     "level": 6,
     "state": "stable",
     "note": "Level 6 already"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Jinx",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Garen",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    }
+   ]
   },
   {
    "id": "m02",
@@ -231,20 +447,50 @@
    "title": "3-2 at 38 HP, board losing",
    "line": "standard",
    "stage": "3-2",
-   "hp": 38,
    "gold": 42,
    "level": 6,
    "levelCost": 36,
    "board": "weak",
-   "boardText": "Jinx 1★, Vi 1★, Garen 2★, Annie 1★, Darius 1★, Lux 1★",
    "streak": "loss 4",
+   "answer": "roll",
+   "teamHp": 38,
    "partner": {
-    "hp": 52,
     "level": 6,
     "state": "bleeding",
     "note": "Losing too"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Vi",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    }
+   ]
   },
   {
    "id": "m03",
@@ -252,19 +498,49 @@
    "title": "Healthy 3-3 with 46 gold",
    "line": "standard",
    "stage": "3-3",
-   "hp": 80,
    "gold": 46,
    "level": 6,
    "levelCost": 36,
    "board": "ok",
-   "boardText": "Caitlyn 2★, Vi 2★, Garen 2★, Jinx 1★, Lux 1★, Annie 1★",
+   "answer": "save",
+   "teamHp": 80,
    "partner": {
-    "hp": 82,
     "level": 6,
     "state": "stable",
     "note": "Win-loss even"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Jinx",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m04",
@@ -272,19 +548,49 @@
    "title": "3-5 level 7 timing",
    "line": "standard",
    "stage": "3-5",
-   "hp": 66,
    "gold": 50,
    "level": 6,
    "levelCost": 36,
    "board": "ok",
-   "boardText": "Ahri 1★, Lux 2★, Vi 2★, Garen 2★, Caitlyn 2★, Annie 1★",
+   "answer": "level",
+   "teamHp": 66,
    "partner": {
-    "hp": 70,
     "level": 7,
     "state": "stable",
     "note": "Level 7"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 1,
+     "cost": 5
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m05",
@@ -292,20 +598,50 @@
    "title": "Reroll at level 6 with 58 gold",
    "line": "reroll",
    "stage": "3-3",
-   "hp": 74,
    "gold": 58,
    "level": 6,
    "levelCost": 36,
    "rerollLevel": 6,
    "board": "ok",
-   "boardText": "Vi 2★, Darius 2★, Garen 2★, Caitlyn 1★, Annie 2★, Ziggs 1★",
+   "answer": "roll",
+   "teamHp": 74,
    "partner": {
-    "hp": 78,
     "level": 6,
     "state": "stable",
     "note": "Standard line"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Caitlyn",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    },
+    {
+     "name": "Ziggs",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m06",
@@ -313,20 +649,50 @@
    "title": "Reroll at level 6 with 44 gold",
    "line": "reroll",
    "stage": "3-5",
-   "hp": 62,
    "gold": 44,
    "level": 6,
    "levelCost": 36,
    "rerollLevel": 6,
    "board": "ok",
-   "boardText": "Vi 2★, Darius 2★, Garen 2★, Caitlyn 2★, Annie 1★, Lux 1★",
+   "answer": "save",
+   "teamHp": 62,
    "partner": {
-    "hp": 70,
     "level": 7,
     "state": "stable",
     "note": "Holding"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    }
+   ]
   },
   {
    "id": "m07",
@@ -334,21 +700,51 @@
    "title": "Reroll at 36 HP",
    "line": "reroll",
    "stage": "3-6",
-   "hp": 36,
    "gold": 40,
    "level": 6,
    "levelCost": 36,
    "rerollLevel": 6,
    "board": "weak",
-   "boardText": "Vi 2★, Darius 1★, Garen 2★, Caitlyn 1★, Annie 1★, Lux 1★",
    "streak": "loss 3",
+   "answer": "roll",
+   "teamHp": 36,
    "partner": {
-    "hp": 48,
     "level": 7,
     "state": "bleeding",
     "note": "Losing"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Caitlyn",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    }
+   ]
   },
   {
    "id": "m08",
@@ -356,19 +752,54 @@
    "title": "4-1 on level 7, 52 gold",
    "line": "standard",
    "stage": "4-1",
-   "hp": 58,
    "gold": 52,
    "level": 7,
    "levelCost": 48,
    "board": "ok",
-   "boardText": "Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 1★, Ahri 1★, Annie 1★",
+   "answer": "level",
+   "teamHp": 58,
    "partner": {
-    "hp": 62,
     "level": 8,
     "state": "stable",
     "note": "Level 8, rolled at 4-1"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Ahri",
+     "star": 1,
+     "cost": 5
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m09",
@@ -376,19 +807,59 @@
    "title": "4-2 at level 8, 54 HP",
    "line": "standard",
    "stage": "4-2",
-   "hp": 54,
    "gold": 46,
    "level": 8,
    "levelCost": 68,
    "board": "ok",
-   "boardText": "Ahri 1★, Ekko 1★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Annie 1★",
+   "answer": "roll",
+   "teamHp": 54,
    "partner": {
-    "hp": 60,
     "level": 8,
     "state": "stable",
     "note": "Stable"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 1,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m10",
@@ -396,40 +867,120 @@
    "title": "4-1 level 8, healthy and winning",
    "line": "standard",
    "stage": "4-1",
-   "hp": 82,
    "gold": 44,
    "level": 8,
    "levelCost": 68,
    "board": "strong",
-   "boardText": "Ahri 2★, Ekko 1★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Annie 2★",
    "streak": "win 5",
+   "answer": "save",
+   "teamHp": 80,
    "partner": {
-    "hp": 80,
     "level": 8,
     "state": "strong",
     "note": "Top board in the lobby"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m11",
    "phase": "mid",
-   "title": "Partner rolling at 4-3, you at 66",
+   "title": "Partner rolling at 4-3, team on 60",
    "line": "standard",
    "stage": "4-3",
-   "hp": 66,
    "gold": 38,
    "level": 8,
    "levelCost": 68,
    "board": "ok",
-   "boardText": "Ekko 1★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 2★, Annie 1★",
+   "answer": "save",
+   "teamHp": 60,
    "partner": {
-    "hp": 60,
     "level": 8,
     "state": "rolling",
     "note": "Rolling for Ahri 2★"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Ekko",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m12",
@@ -437,40 +988,115 @@
    "title": "Stuck on 7 at 4-2 with 30 gold",
    "line": "standard",
    "stage": "4-2",
-   "hp": 34,
    "gold": 30,
    "level": 7,
    "levelCost": 48,
    "board": "weak",
-   "boardText": "Jinx 1★, Caitlyn 2★, Vi 1★, Garen 2★, Lux 1★, Annie 1★, Darius 1★",
    "streak": "loss 3",
+   "answer": "roll",
+   "teamHp": 34,
    "partner": {
-    "hp": 44,
     "level": 8,
     "state": "bleeding",
     "note": "Level 8, losing"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    }
+   ]
   },
   {
    "id": "m13",
    "phase": "mid",
-   "title": "Partner on 18, you on 70",
+   "title": "Team on 18, partner broke",
    "line": "standard",
    "stage": "4-3",
-   "hp": 70,
    "gold": 40,
    "level": 8,
    "levelCost": 68,
    "board": "ok",
-   "boardText": "Ekko 2★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 1★, Darius 2★, Annie 1★",
+   "answer": "roll",
+   "teamHp": 18,
    "partner": {
-    "hp": 18,
     "level": 7,
     "state": "bleeding",
-    "note": "On 18 HP, out of gold"
+    "note": "Out of gold, losing every fight"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Ekko",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "m14",
@@ -478,18 +1104,10 @@
    "title": "Spare Ekko at 4-5",
    "line": "standard",
    "stage": "4-5",
-   "hp": 56,
    "gold": 36,
    "level": 8,
    "levelCost": 68,
    "board": "ok",
-   "boardText": "Ahri 2★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 1★, Annie 1★",
-   "partner": {
-    "hp": 60,
-    "level": 8,
-    "state": "stable",
-    "note": "Ekko 1★ carry, looking for copies"
-   },
    "spare": {
     "unit": "Ekko",
     "partnerNeeds": true,
@@ -497,7 +1115,55 @@
     "note": "Two copies on your bench"
    },
    "answer": "save",
-   "send": true
+   "send": true,
+   "teamHp": 56,
+   "partner": {
+    "level": 8,
+    "state": "stable",
+    "note": "Ekko 1★ carry, looking for copies"
+   },
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 1,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "l01",
@@ -505,19 +1171,59 @@
    "title": "5-1 at level 8, 70 HP, 60 gold",
    "line": "standard",
    "stage": "5-1",
-   "hp": 70,
    "gold": 60,
    "level": 8,
    "levelCost": 52,
    "board": "ok",
-   "boardText": "Ahri 2★, Ekko 2★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Annie 2★",
+   "answer": "level",
+   "teamHp": 70,
    "partner": {
-    "hp": 72,
     "level": 8,
     "state": "stable",
     "note": "Stable"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "l02",
@@ -525,20 +1231,60 @@
    "title": "5-1 at level 8, 32 HP",
    "line": "standard",
    "stage": "5-1",
-   "hp": 32,
    "gold": 72,
    "level": 8,
    "levelCost": 68,
    "board": "weak",
-   "boardText": "Ahri 1★, Ekko 1★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 1★, Lux 2★, Annie 1★",
    "streak": "loss 2",
+   "answer": "roll",
+   "teamHp": 32,
    "partner": {
-    "hp": 40,
     "level": 8,
     "state": "bleeding",
     "note": "Losing"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 1,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 1,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Annie",
+     "star": 1,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "l03",
@@ -546,19 +1292,59 @@
    "title": "12 HP with 34 gold",
    "line": "standard",
    "stage": "5-3",
-   "hp": 12,
    "gold": 34,
    "level": 8,
    "levelCost": 68,
    "board": "ok",
-   "boardText": "Ahri 2★, Ekko 1★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 2★",
+   "answer": "roll",
+   "teamHp": 12,
    "partner": {
-    "hp": 30,
     "level": 8,
     "state": "stable",
     "note": "Stable"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 1,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    }
+   ]
   },
   {
    "id": "l04",
@@ -566,19 +1352,64 @@
    "title": "Level 9 board, 50+ gold",
    "line": "standard",
    "stage": "5-5",
-   "hp": 46,
    "gold": 56,
    "level": 9,
    "levelCost": 80,
    "board": "ok",
-   "boardText": "Ahri 2★, Ekko 2★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 2★, Annie 2★",
+   "answer": "roll",
+   "teamHp": 46,
    "partner": {
-    "hp": 52,
     "level": 9,
     "state": "stable",
     "note": "Stable"
    },
-   "answer": "roll"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "l05",
@@ -586,20 +1417,65 @@
    "title": "Top 2 race, both healthy",
    "line": "standard",
    "stage": "5-6",
-   "hp": 44,
    "gold": 38,
    "level": 9,
    "levelCost": 80,
    "board": "strong",
-   "boardText": "Ahri 2★, Ekko 2★, Jinx 3★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 2★, Annie 2★",
    "streak": "win 3",
+   "answer": "save",
+   "teamHp": 44,
    "partner": {
-    "hp": 50,
     "level": 9,
     "state": "strong",
     "note": "Strong"
    },
-   "answer": "save"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 3,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    }
+   ]
   },
   {
    "id": "l06",
@@ -607,21 +1483,58 @@
    "title": "Rich at 6-1 on 16 HP",
    "line": "standard",
    "stage": "6-1",
-   "hp": 16,
    "gold": 62,
    "level": 8,
    "levelCost": 30,
    "board": "ok",
-   "boardText": "Ahri 2★, Ekko 2★, Jinx 2★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 2★",
+   "answer": "roll",
+   "teamHp": 16,
    "partner": {
-    "hp": 24,
     "level": 9,
     "state": "stable",
-    "note": "Level 9"
+    "note": "Stable on level 9"
    },
-   "answer": "roll",
-   "alt": [
-    "level"
+   "units": [
+    {
+     "name": "Ahri",
+     "star": 2,
+     "cost": 5
+    },
+    {
+     "name": "Ekko",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Jinx",
+     "star": 2,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    }
    ]
   },
   {
@@ -630,21 +1543,56 @@
    "title": "Reroll done, 5-1 on level 7",
    "line": "reroll",
    "stage": "5-1",
-   "hp": 48,
    "gold": 54,
    "level": 7,
    "levelCost": 48,
    "rerollLevel": 7,
    "rerollDone": true,
    "board": "ok",
-   "boardText": "Jinx 3★, Caitlyn 2★, Vi 2★, Garen 2★, Lux 2★, Darius 2★, Annie 2★",
+   "answer": "level",
+   "teamHp": 48,
    "partner": {
-    "hp": 56,
     "level": 8,
     "state": "stable",
     "note": "Level 8"
    },
-   "answer": "level"
+   "units": [
+    {
+     "name": "Jinx",
+     "star": 3,
+     "cost": 4
+    },
+    {
+     "name": "Caitlyn",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Vi",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Garen",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Lux",
+     "star": 2,
+     "cost": 3
+    },
+    {
+     "name": "Darius",
+     "star": 2,
+     "cost": 2
+    },
+    {
+     "name": "Annie",
+     "star": 2,
+     "cost": 1
+    }
+   ]
   }
  ]
 }

@@ -5,6 +5,7 @@
 // at the bottom only runs in a browser.
 
 import { filterGames, outcome, scaleMax, LEVEL_CURVE } from './analysis.js';
+import { esc, board as boardHtml } from './ui.js';
 
 export const ACTIONS = ['roll', 'level', 'save'];
 export const ACTION_LABEL = { roll: 'Roll', level: 'Level', save: 'Save' };
@@ -32,19 +33,19 @@ export const RULES = {
   },
   'level-timing': {
     name: 'Hit the standard level timing',
-    rule: 'Standard line: 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-1, 9 at 5-1 (only when healthy, above 40 HP). Level first, then roll any leftovers if you need board strength.',
+    rule: 'Standard line: 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-1, 9 at 5-1 (only when team HP is above 40; otherwise 8). Level first, then roll any leftovers if you need board strength.',
   },
   'slow-roll': {
     name: 'Reroll: slow roll above 50',
-    rule: 'On a reroll line, sit at your reroll level and roll only the gold above 50, keeping max interest. Roll deeper once HP drops to 40 or below.',
+    rule: 'On a reroll line, sit at your reroll level and roll only the gold above 50, keeping max interest. Roll deeper once team HP drops to 40 or below.',
   },
   'rolldown-spot': {
     name: 'Stage 4 roll-down',
-    rule: 'At 4-1/4-2 on level 8, roll down for your carries unless you are healthy (above 60 HP) with a board that is already winning.',
+    rule: 'At 4-1/4-2 on level 8, roll down for your carries unless the team is healthy (above 60 HP) with a board that is already winning.',
   },
   stabilize: {
     name: 'Stabilize below 40 HP',
-    rule: 'Once your team\'s lowest HP is 40 or below and your board is losing, roll to stabilize rather than greed interest.',
+    rule: 'Once team HP is 40 or below and your board is losing, roll to stabilize rather than greed interest.',
   },
   stagger: {
     name: 'Double Up: stagger roll-downs',
@@ -99,10 +100,12 @@ export function levelCost(sc) {
   return sc.levelCost ?? DEFAULT_LEVEL_COST[sc.level] ?? 80;
 }
 
-// Lowest HP among living teammates: the number that decides whether the team
-// can afford to greed.
+// Double Up teams share one HP pool, so team HP decides whether the team can
+// afford to greed. Fallback for scenarios that give separate HPs: the lowest
+// living teammate's.
 export function teamHp(sc) {
-  const hps = [sc.hp];
+  if (sc.teamHp != null) return sc.teamHp;
+  const hps = [sc.hp ?? 100];
   if (sc.partner && sc.partner.hp > 0) hps.push(sc.partner.hp);
   return Math.min(...hps);
 }
@@ -119,13 +122,13 @@ export function expectedSend(sc) {
 export function evaluate(sc) {
   const gold = sc.gold;
   const hp = teamHp(sc);
-  const target = levelTarget(sc);
+  // Level 9 is a greed level: below 40 team HP the target stays at 8.
+  const target = levelTarget(sc) === 9 && hp <= HP.danger ? 8 : levelTarget(sc);
   const cost = levelCost(sc);
   const i = stageIdx(sc.stage);
   const canLevel = sc.level < 10 && gold >= cost;
   const weak = sc.board === 'weak';
   const strong = sc.board === 'strong';
-  const lowest = sc.partner && sc.partner.hp > 0 && sc.partner.hp < sc.hp ? `your partner's ${sc.partner.hp}` : `your ${sc.hp}`;
   const why = [];
   let best;
   let alt = [];
@@ -134,13 +137,13 @@ export function evaluate(sc) {
   if (hp <= HP.critical) {
     rule = 'hp-critical';
     best = 'roll';
-    why.push(`Team's lowest HP is ${lowest}: one or two losses and you're out.`);
+    why.push(`Team HP is ${hp}: one or two losses and you're both out.`);
     if (sc.level < target && gold >= cost + 20) {
       alt = ['level'];
       why.push(`You're below the level ${target} timing with gold to spare, so leveling first and rolling the rest is also fine.`);
     }
     why.push(`${gold} gold earns at most ${interestOf(gold)} interest; it's worth more as upgrades this turn.`);
-  } else if (sc.level < target && canLevel && !(target === 9 && hp <= HP.danger)) {
+  } else if (sc.level < target && canLevel) {
     rule = 'level-timing';
     best = 'level';
     why.push(`It's ${sc.stage} and you're level ${sc.level}; the ${sc.line === 'reroll' && !sc.rerollDone ? `reroll level for this line is ${target}` : `standard timing is level ${target}`}.`);
@@ -156,7 +159,7 @@ export function evaluate(sc) {
       why.push(`You're at your reroll level (${sc.level}) with ${gold} gold: roll the ${gold - 50} above 50 and keep full interest.`);
     } else if (hp <= HP.danger) {
       best = 'roll';
-      why.push(`Lowest HP is ${lowest}: stop slow rolling and roll deeper to hit your 3-stars.`);
+      why.push(`Team HP is ${hp}: stop slow rolling and roll deeper to hit your 3-stars.`);
     } else {
       best = 'save';
       why.push(`Healthy at ${hp} HP with ${gold} gold: save${nextBreakpoint(gold) ? ` to ${nextBreakpoint(gold)}` : ''} and slow roll above 50.`);
@@ -174,9 +177,9 @@ export function evaluate(sc) {
   } else if (hp <= HP.danger && weak && i >= 32) {
     rule = 'stabilize';
     best = 'roll';
-    why.push(`Team's lowest HP is ${lowest} and your board is losing.`);
+    why.push(`Team HP is ${hp} and your board is losing.`);
     why.push(`Each loss now costs more than the ${interestOf(gold)} interest you'd keep.`);
-  } else if (sc.partner?.state === 'rolling' && hp >= HP.stagger && sc.partner.hp > 0) {
+  } else if (sc.partner?.state === 'rolling' && hp >= HP.stagger) {
     rule = 'stagger';
     best = gold >= 50 && canLevel ? 'level' : 'save';
     alt = best === 'level' ? ['save'] : (freeLevel(gold, cost) && sc.level < 9 ? ['level'] : []);
@@ -196,7 +199,7 @@ export function evaluate(sc) {
     rule = 'interest';
     best = 'save';
     const nb = nextBreakpoint(gold);
-    why.push(`Team is healthy enough (${hp} HP) and it's not a level timing for you at ${sc.stage}.`);
+    why.push(`Team HP is healthy enough (${hp}) and it's not a level timing for you at ${sc.stage}.`);
     if (nb) why.push(`${gold} gold earns ${interestOf(gold)} interest; ${nb - gold} more reaches ${nb} for ${interestOf(nb)}.`);
     const lossStreak = /^loss/i.test(sc.streak || '');
     if (sc.level < 9 && freeLevel(gold, cost) && sc.level < target + 1 && !lossStreak) {
@@ -256,10 +259,7 @@ export function nextStats(stats, result) {
 // reconstructions: the decision point is the start of the stage they went out
 // in, with the final level and an estimated HP. Each one says so.
 
-const boardFromUnits = (units = []) =>
-  units.filter((u) => u.name !== '(unassigned)')
-    .slice().sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0) || (b.star ?? 0) - (a.star ?? 0))
-    .slice(0, 6).map((u) => `${u.name} ${u.star ?? 1}★`).join(', ') || 'unknown';
+const boardUnits = (units = []) => units.filter((u) => u.name !== '(unassigned)').map(({ name, star, cost, items }) => ({ name, star, cost, items }));
 
 export function scenariosFromGames(data, { max = 10 } = {}) {
   const games = filterGames(data?.games || [], 'doubleup');
@@ -277,11 +277,11 @@ export function scenariosFromGames(data, { max = 10 } = {}) {
       const q = partnerSlug ? g.players[partnerSlug] : null;
       const partnerOutlived = q && q.timeEliminated != null && p.timeEliminated != null && q.timeEliminated > p.timeEliminated;
       const name = labels[slug]?.label || slug;
-      const partner = q ? { name: labels[partnerSlug]?.label || partnerSlug, hp: partnerOutlived ? 40 : 25, level: q.level, board: q.level >= 8 ? 'ok' : 'weak', state: partnerOutlived ? 'stable' : 'bleeding' } : null;
+      const partner = q ? { name: labels[partnerSlug]?.label || partnerSlug, level: q.level, state: partnerOutlived ? 'stable' : 'bleeding', note: partnerOutlived ? 'Outlasted you this game' : 'Went out first' } : null;
       const date = g.datetime ? new Date(g.datetime).toISOString().slice(0, 10) : 'unknown date';
       const base = {
         source: 'history', gameId: g.id, player: slug, line: 'standard', board: 'weak',
-        boardText: `${boardFromUnits(p.units)} (final board)`, partner, phase: st.s >= 5 ? 'late' : st.s >= 3 ? 'mid' : 'early',
+        units: boardUnits(p.units), boardNote: 'Final board from match history', partner, phase: st.s >= 5 ? 'late' : st.s >= 3 ? 'mid' : 'early',
       };
       if (p.level < curve && st.s >= 3) {
         const gold = Math.max(p.goldLeft ?? 0, 30);
@@ -290,8 +290,8 @@ export function scenariosFromGames(data, { max = 10 } = {}) {
           id: `hist-${g.id}-${slug}-level`,
           weight: (o / scaleMax(g)) * 10 + (curve - p.level) * 3,
           title: `${name} went out at ${p.stage} on level ${p.level}`,
-          stage: `${st.s}-1`, hp: 32, gold, level: p.level,
-          origin: `Rebuilt from ${name}'s game on ${date} (team ${o}/${scaleMax(g)}): eliminated at ${p.stage} on level ${p.level} with ${p.goldLeft ?? '?'} gold left. HP and gold at ${st.s}-1 are estimates.`,
+          stage: `${st.s}-1`, teamHp: 32, gold, level: p.level,
+          origin: `Rebuilt from ${name}'s game on ${date} (team ${o}/${scaleMax(g)}): eliminated at ${p.stage} on level ${p.level} with ${p.goldLeft ?? '?'} gold left. Team HP and gold at ${st.s}-1 are estimates.`,
         });
       }
       if ((p.goldLeft ?? 0) >= 15) {
@@ -300,14 +300,22 @@ export function scenariosFromGames(data, { max = 10 } = {}) {
           id: `hist-${g.id}-${slug}-gold`,
           weight: (o / scaleMax(g)) * 10 + p.goldLeft / 5,
           title: `${name} went out with ${p.goldLeft} gold unspent`,
-          stage: p.stage, hp: 14, gold: p.goldLeft, level: p.level,
-          partner: partner ? { ...partner, hp: Math.max(partner.hp, 14) } : null,
-          origin: `Rebuilt from ${name}'s game on ${date} (team ${o}/${scaleMax(g)}): eliminated at ${p.stage} holding ${p.goldLeft} gold. HP before the last fight is an estimate.`,
+          stage: p.stage, teamHp: 14, gold: p.goldLeft, level: p.level,
+          origin: `Rebuilt from ${name}'s game on ${date} (team ${o}/${scaleMax(g)}): eliminated at ${p.stage} holding ${p.goldLeft} gold. Team HP before the last fight is an estimate.`,
         });
       }
     }
   }
-  return spots.sort((a, b) => b.weight - a.weight).slice(0, max);
+  // Worst first within each kind, alternating kinds so one doesn't crowd out the other.
+  const byKind = (k) => spots.filter((x) => x.id.endsWith(k)).sort((a, b) => b.weight - a.weight);
+  const lv = byKind('-level');
+  const gd = byKind('-gold');
+  const out = [];
+  while (out.length < max && (lv.length || gd.length)) {
+    if (lv.length) out.push(lv.shift());
+    if (gd.length && out.length < max) out.push(gd.shift());
+  }
+  return out;
 }
 
 // ---- Page -----------------------------------------------------------------
@@ -323,7 +331,6 @@ function saveStats(s) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* private mode: keep in memory */ }
 }
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function shuffle(xs) {
   const a = xs.slice();
@@ -388,17 +395,24 @@ async function boot() {
     const s = { score: 0, answered: 0, streak: 0, best: 0, ...state.stats };
     $('#stats').innerHTML = [
       ['Score', s.score], ['Answered', s.answered], ['Streak', s.streak], ['Best streak', s.best],
-    ].map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+    ].map(([k, v]) => tile(k, v)).join('');
   }
 
   function partnerHtml(p) {
     if (!p) return '<p class="muted">No partner info.</p>';
     return `<dl class="kv">
-      <dt>HP</dt><dd>${p.hp > 0 ? p.hp : 'eliminated'}</dd>
       ${p.level != null ? `<dt>Level</dt><dd>${p.level}</dd>` : ''}
       ${p.gold != null ? `<dt>Gold</dt><dd>${p.gold}</dd>` : ''}
       <dt>State</dt><dd>${esc(p.note || p.state || '—')}</dd>
     </dl>`;
+  }
+
+  const tile = (k, v, d = '') => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`;
+
+  function renderSend() {
+    $('#send').setAttribute('aria-pressed', String(state.send));
+    $('#send .v').textContent = state.send ? 'Send ✓' : 'Send';
+    $('#send .d').textContent = state.send ? 'Sending the spare to your partner' : 'Keeping the spare';
   }
 
   function show() {
@@ -408,6 +422,7 @@ async function boot() {
     renderStats();
     $('#feedback').innerHTML = '';
     $('#feedback').hidden = true;
+    $('#next-row').hidden = true;
     $('#history-note').textContent = state.filter === 'history' || state.filter === 'all' ? state.historyNote : '';
     if (!sc) {
       $('#scenario').innerHTML = `<p class="muted">${state.deck.length ? 'Deck done. Pick a set above to shuffle again.' : 'No scenarios in this set.'}</p>`;
@@ -415,31 +430,28 @@ async function boot() {
       return;
     }
     $('#actions').hidden = false;
-    const tag = sc.source === 'core' ? '<span class="tag core">Core set</span>' : '<span class="tag hist">From your games</span>';
+    const src = sc.source === 'core' ? 'Core set' : 'From your games';
     const lineText = sc.line === 'reroll' ? `Reroll (level ${sc.rerollLevel}${sc.rerollDone ? ', 3-stars hit' : ''})` : 'Standard';
     $('#scenario').innerHTML = `
-      <div class="sc-head">${tag} <span class="muted">${state.pos + 1} / ${state.deck.length} · ${esc(sc.phase)} game</span></div>
-      <h2 class="sc-title">${esc(sc.title)}</h2>
-      ${sc.origin ? `<p class="note">${esc(sc.origin)}</p>` : ''}
-      <div class="tiles sc-tiles">
-        <div class="tile"><div class="k">Stage</div><div class="v">${esc(sc.stage)}</div></div>
-        <div class="tile"><div class="k">Your HP</div><div class="v">${sc.hp}</div></div>
-        <div class="tile"><div class="k">Gold</div><div class="v">${sc.gold}</div></div>
-        <div class="tile"><div class="k">Level</div><div class="v">${sc.level}</div><div class="d">next costs ${levelCost(sc)}${sc.levelCost == null ? ' (approx.)' : ''}</div></div>
+      <p class="chips"><strong>${src}</strong> · ${state.pos + 1} / ${state.deck.length} · ${esc(sc.phase)} game</p>
+      <h3>${esc(sc.title)}</h3>
+      ${sc.origin ? `<p class="team-note">${esc(sc.origin)}</p>` : ''}
+      <div class="tiles">
+        ${tile('Stage', esc(sc.stage))}
+        ${tile('Team HP', teamHp(sc), 'shared with your partner')}
+        ${tile('Your gold', sc.gold, `${interestOf(sc.gold)} interest`)}
+        ${tile('Level', sc.level, `next costs ${levelCost(sc)}${sc.levelCost == null ? ' (approx.)' : ''}`)}
       </div>
       <div class="detail-grid">
-        <div class="card"><h3>Your board</h3>
-          <p>${esc(sc.boardText)}</p>
-          <p class="chips">Board: ${esc(sc.board)} · Line: ${esc(lineText)}${sc.streak ? ` · Streak: ${esc(sc.streak)}` : ''}</p>
+        <div class="pc-nat"><h4>Your board</h4>
+          ${boardHtml(sc.units || [])}
+          <p class="chips">Board: ${esc(sc.board)} · Line: ${esc(lineText)}${sc.streak ? ` · Streak: ${esc(sc.streak)}` : ''}${sc.boardNote ? ` · ${esc(sc.boardNote)}` : ''}</p>
         </div>
-        <div class="card"><h3>Partner${sc.partner?.name ? `: ${esc(sc.partner.name)}` : ''}</h3>${partnerHtml(sc.partner)}</div>
+        <div class="pc-allison"><h4>Partner${sc.partner?.name ? `: ${esc(sc.partner.name)}` : ''}</h4>${partnerHtml(sc.partner)}</div>
       </div>
-      ${sc.spare ? `<p class="spare">Spare on your bench: <strong>${esc(sc.spare.unit)}</strong>${sc.spare.note ? `. ${esc(sc.spare.note)}` : ''}</p>` : ''}`;
-    const sendBtn = $('#send');
-    sendBtn.hidden = !sc.spare;
-    sendBtn.setAttribute('aria-pressed', 'false');
-    for (const b of document.querySelectorAll('#actions button')) b.disabled = false;
-    $('#next').hidden = true;
+      ${sc.spare ? `<p class="banner">Spare on your bench: <strong>${esc(sc.spare.unit)}</strong>${sc.spare.note ? `. ${esc(sc.spare.note)}` : ''}</p>` : ''}`;
+    $('#send').hidden = !sc.spare;
+    renderSend();
   }
 
   function answer(action) {
@@ -451,19 +463,19 @@ async function boot() {
     state.stats = nextStats(state.stats, res);
     saveStats(state.stats);
     renderStats();
-    for (const b of document.querySelectorAll('#actions button[data-a], #send')) b.disabled = true;
+    $('#actions').hidden = true;
     const head = { best: 'Best play', ok: 'Acceptable', miss: 'Not this time' }[res.verdict];
     const alts = ev.alt.length ? ` (also fine: ${ev.alt.map((a) => ACTION_LABEL[a]).join(', ')})` : '';
-    const sendLine = ev.send == null ? '' : `<p class="${res.sendCorrect ? 'good' : 'bad'}">${res.sendCorrect ? '✓' : '✗'} ${esc(ev.sendWhy)}</p>`;
     const r = RULES[ev.rule];
-    $('#feedback').innerHTML = `
-      <p class="verdict ${res.verdict}"><strong>${head}</strong> · +${res.points}. You chose ${ACTION_LABEL[action]}${state.send ? ' + send' : ''}. Best: <strong>${ACTION_LABEL[ev.best]}</strong>${alts}.</p>
-      <ul class="why">${ev.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
-      ${sendLine}
-      <div class="rule"><span class="tag">Rule</span> <strong>${esc(r.name)}</strong><br>${esc(r.rule)}</div>
-      ${ev.send != null ? `<div class="rule"><span class="tag">Rule</span> <strong>${esc(RULES.send.name)}</strong><br>${esc(RULES.send.rule)}</div>` : ''}`;
+    const li = (tag, body, warn = false) => `<li${warn ? ' class="warn"' : ''}><span class="tag">${tag}</span>${body}</li>`;
+    $('#feedback').innerHTML = `<ul class="habits">
+      ${li(head, `+${res.points}. You chose <strong>${ACTION_LABEL[action]}</strong>${state.send ? ' + send' : ''}. Best: <strong>${ACTION_LABEL[ev.best]}</strong>${alts}.<div class="ev">${ev.why.map(esc).join(' ')}</div>`, res.verdict === 'miss')}
+      ${ev.send == null ? '' : li(res.sendCorrect ? 'Send ✓' : 'Send ✗', esc(ev.sendWhy), !res.sendCorrect)}
+      ${li('Rule', `<strong>${esc(r.name)}</strong><div class="ev">${esc(r.rule)}</div>`)}
+      ${ev.send != null ? li('Rule', `<strong>${esc(RULES.send.name)}</strong><div class="ev">${esc(RULES.send.rule)}</div>`) : ''}
+    </ul>`;
     $('#feedback').hidden = false;
-    $('#next').hidden = false;
+    $('#next-row').hidden = false;
     $('#next').focus();
   }
 
@@ -471,13 +483,14 @@ async function boot() {
     if (!state.answered) return;
     state.pos += 1;
     show();
+    $('#actions button[data-a]')?.focus();
   }
 
   function toggleSend() {
     const sc = state.deck[state.pos];
     if (!sc?.spare || state.answered) return;
     state.send = !state.send;
-    $('#send').setAttribute('aria-pressed', String(state.send));
+    renderSend();
   }
 
   $('#actions').onclick = (e) => {
