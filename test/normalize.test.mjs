@@ -27,6 +27,7 @@ test('stageRound maps the running round index', () => {
 test('pretty names strip set prefixes', () => {
   assert.equal(prettyUnit('TFT13_Jinx'), 'Jinx');
   assert.equal(prettyTrait('Set13_Sniper'), 'Sniper');
+  assert.equal(prettyTrait('TFT19_DA_Illbeats19'), 'DA Illbeats');
   assert.equal(prettyItem('TFT_Item_InfinityEdge'), 'Infinity Edge');
   assert.equal(prettyItem('TFT_Item_BFSword'), 'BF Sword');
   assert.equal(prettyItem('TFT13_Item_SniperEmblemItem'), 'Sniper Emblem');
@@ -38,6 +39,7 @@ test('mode and cost helpers', () => {
   assert.equal(modeOf({ tft_game_type: 'pairs', queue_id: 9999 }), 'doubleup');
   assert.equal(modeOf({ queue_id: 1100 }), 'ranked');
   assert.equal(modeOf({ queue_id: 1 }), 'other');
+  assert.equal(modeOf({ queue_id: 6110, tft_game_type: 'standard' }), 'revival');
   assert.equal(costOf(6, true), 5);
   assert.equal(costOf(4, true), 4);
   assert.equal(costOf(4, false), 5);

@@ -107,3 +107,16 @@ test('filters, outcome scale, trend and summary', () => {
   assert.equal(s.n, 1);
   assert.equal(s.topHalf, 1);
 });
+
+test('good findings: levels fine and contesting harmless', () => {
+  const both = { units: [{ name: 'Jinx', cost: 4, star: 2, items: [], components: 0 }, { name: 'Vi', cost: 2, star: 2, items: [], components: 0 }] };
+  const games = [];
+  for (const t of [1, 2, 3, 4, 3]) games.push(duo(t, { level: 9, ...both }, { level: 9, ...both }));
+  for (const t of [1, 2, 3, 4, 4]) games.push(duo(t, { level: 8 }, { level: 8 }));
+  const hs = habits(games, PLAYERS);
+  assert.ok(hs.find((h) => h.id === 'level-ok' && h.who === 'nat'));
+  const c = hs.find((h) => h.id === 'contested-ok');
+  assert.ok(c);
+  assert.match(c.text, /2\.6, vs 2\.8/);
+  assert.equal(hs.at(-1).level, 'good'); // good findings sort last
+});

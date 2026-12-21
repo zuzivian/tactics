@@ -183,6 +183,16 @@ export function habits(games, players) {
       });
     }
 
+    else if (bottoms.length >= 5) {
+      const ok = bottoms.filter((g) => P(g).level >= 8);
+      if (ok.length / bottoms.length >= 0.7) {
+        out.push({
+          id: 'level-ok', who: s, level: 'good', k: ok.length, n: bottoms.length, games: ok.map((g) => g.id),
+          text: `${name}: levelling isn't what's costing you. In ${ok.length} of ${bottoms.length} ${bottomLabel(bottoms[0])} finishes you were already level 8+ at elimination.`,
+        });
+      }
+    }
+
     // 2. Behind the standard level curve for the stage you died in.
     const curved = mine.filter((g) => P(g).stage && P(g).level != null && !survived(g, s));
     const behind = curved.filter((g) => belowCurve(P(g)));
@@ -199,7 +209,7 @@ export function habits(games, players) {
     if (losses.length >= 3 && rich.length >= 2 && rich.length / losses.length >= 0.3) {
       out.push({
         id: 'unspent-gold', who: s, level: 'warn', k: rich.length, n: losses.length, games: rich.map((g) => g.id),
-        text: `${name}: died with 10+ gold unspent in ${rich.length} of ${losses.length} games you didn't win (average ${round1(mean(rich.map((g) => P(g).goldLeft)))} gold). On the last fight, roll it.`,
+        text: `${name}: died with 10+ gold unspent in ${rich.length} of ${losses.length} games you didn't win (average ${round1(mean(rich.map((g) => P(g).goldLeft)))} gold; ${losses.filter((g) => P(g).goldLeft >= 30).length} times 30+). Gold has no value once you're out: when the next loss can end the game, roll it down.`,
       });
     }
 
@@ -233,7 +243,7 @@ export function habits(games, players) {
     }
 
     // 7. Best and worst traits by outcome (min 3 games each).
-    const traits = outcomesBy(mine, s, 'traits');
+    const traits = outcomesBy(mine, s, 'traits', { min: 5 });
     if (traits.length >= 2) {
       const best = traits[0];
       const worst = traits[traits.length - 1];
@@ -254,6 +264,12 @@ export function habits(games, players) {
     if (contested.length >= 3 && clean.length >= 3) {
       const a = round1(mean(contested.map((g) => g.teamPlacement)));
       const b = round1(mean(clean.map((g) => g.teamPlacement)));
+      if (Math.abs(a - b) < 0.3 && contested.length >= 5 && clean.length >= 5) {
+        out.push({
+          id: 'contested-ok', who: 'team', level: 'good', k: contested.length, n: duo.length, games: contested.map((g) => g.id),
+          text: `Team: sharing units doesn't show up in your results. ${contested.length} games where you both ended with 2+ of the same unit average team placement ${a}, vs ${b} with none shared.`,
+        });
+      }
       if (a - b >= 0.3) {
         out.push({
           id: 'contested', who: 'team', level: 'warn', k: contested.length, n: duo.length, games: contested.map((g) => g.id),
