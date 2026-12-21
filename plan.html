@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duo game plan · Tactics</title>
+  <meta name="description" content="Static pre-game TFT Double Up plan built from completed matches.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .pregame { border: 2px solid var(--warn); background: var(--warn-bg); color: var(--text); border-radius: 6px; padding: 10px 12px; margin: 8px 0 12px; font-weight: 600; }
+    .pregame span { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); margin-top: 2px; }
+    .pairs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .pair { display: grid; grid-template-columns: 28px 1fr 1fr; gap: 4px 12px; align-items: start; }
+    .pair .rank { font-size: 20px; font-weight: 650; color: var(--text-3); grid-row: span 2; }
+    .pair > .note:last-child { grid-column: 2 / -1; }
+    .pair .small { color: var(--warn); }
+    .comps { display: grid; gap: 8px; }
+    @media (max-width: 760px) { .pair { grid-template-columns: 24px 1fr; } .pair > div:not(.rank) { grid-column: 2; } }
+  </style>
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./">Tactics</a>
+      <nav aria-label="Sections">
+        <a href="./">Debrief</a>
+        <a href="plan.html" aria-current="page">Game plan</a>
+        <span class="soon" title="Coming later">Trainer</span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Duo game plan</h1>
+    <p class="pregame">Pre-game only: read before you queue.
+      <span>This card is built once from completed games and never changes during a game. Close it when the game starts.</span></p>
+    <div id="banner"></div>
+
+    <div class="controls">
+      <div class="seg" id="pool" role="group" aria-label="Which games"></div>
+      <div class="seg" id="set" role="group" aria-label="Which set"></div>
+      <span class="note" id="count"></span>
+    </div>
+    <p class="note" id="scale"></p>
+
+    <section aria-labelledby="h-pairs">
+      <h2 id="h-pairs">Comp pairs that don't fight over units</h2>
+      <p class="note">One comp each, ranked by your combined history. No pair shares a core trait or a core unit (the usual carry, plus any unit that held a completed item in 40% of that comp's games), since Double Up partners draw from one pool. Comps with few games are pulled toward your overall average before ranking.</p>
+      <ol class="pairs" id="pairs"></ol>
+    </section>
+
+    <section aria-labelledby="h-habits">
+      <h2 id="h-habits">Duo habits</h2>
+      <ul class="habits" id="habits"></ul>
+    </section>
+
+    <section aria-labelledby="h-comps">
+      <h2 id="h-comps">What each of you does well on</h2>
+      <p class="note">Comps grouped by the trait the board was built around. Averages and top-4 rates are from your own games, always with the game count; rows with 1–2 games are greyed out. Sorted with the same small-sample penalty as the pairs. No augment stats are shown.</p>
+      <div class="comps grid2" id="comps"></div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <p>Tactics isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, Teamfight Tactics, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+      <p>Post-game data only, from the official Riot API. Static pre-game suggestions; no live-game data, overlays, automation or in-game advice.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/plan.js"></script>
+</body>
+</html>
