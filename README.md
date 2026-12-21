@@ -3,7 +3,8 @@
 A personal, post-game TFT coach for a Double Up duo. Static site, no accounts, no analytics.
 
 - **Debrief** (`index.html`): per-game and trend debrief: team and individual placement, elimination time, level against survival, unspent gold, contested units, items parked on cheap units, augment/trait outcomes, and a rules-based "your habits" panel with cited games.
-- Game plan and trainer: planned.
+- **Game plan** (`plan.html`): a static pre-game card. Each player's best comps (by core trait and usual carry, with avg placement, top-4 rate and n), 2–3 comp pairs that share no core units in the Double Up pool (ranked with a small-sample penalty), and 3 duo-habit reminders. Built once on load; nothing updates during a game.
+- Trainer: planned.
 
 ## How it works
 
@@ -16,6 +17,7 @@ scripts/lib/lolchess.mjs  parser for a manually compiled lolchess table (optiona
 scripts/make-sample.mjs   writes data/sample-games.json (invented, for ?sample previews)
 js/analysis.js            rules-based stats + habits (shared by page and tests)
 js/debrief.js             page rendering
+js/plan.js                pre-game comp pairs, contest check and duo habits (pure functions + page)
 ```
 
 Double Up games are identified by `tft_game_type: "pairs"` (or queue 1160/1150). Partners are paired by the undocumented `partner_group_id`; when absent, both players are treated as a team if their team placement (`ceil(placement/2)`) matches.
