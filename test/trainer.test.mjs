@@ -54,6 +54,13 @@ test('4-1 on level 7: level to 8; roll is acceptable when the board is weak', ()
   assert.deepEqual(weak.alt, ['roll']);
 });
 
+test('below 40 HP at 5-1: level 7 still levels to 8', () => {
+  const e = evaluate(base({ stage: '5-1', level: 7, levelCost: 48, gold: 65, teamHp: 32, board: 'weak' }));
+  assert.equal(e.rule, 'level-timing');
+  assert.equal(e.best, 'level');
+  assert.equal(e.target, 8);
+});
+
 test('no level to 9 below 40 HP', () => {
   const e = evaluate(base({ stage: '5-1', level: 8, levelCost: 60, gold: 70, teamHp: 35, board: 'weak' }));
   assert.equal(e.best, 'roll');
@@ -157,10 +164,19 @@ test('scenarios from history: worst spots, labelled, and playable', () => {
     const e = evaluate(s);
     assert.ok(['roll', 'level', 'save'].includes(e.best));
   }
-  // Sorted worst-first.
-  for (let i = 1; i < hist.length; i++) assert.ok(hist[i - 1].weight >= hist[i].weight);
+  // Worst-first within each kind.
+  for (const k of ['-level', '-gold']) {
+    const xs = hist.filter((x) => x.id.endsWith(k));
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i - 1].weight >= xs[i].weight);
+  }
   assert.deepEqual(scenariosFromGames({ games: [] }), []);
   assert.deepEqual(scenariosFromGames(null), []);
+});
+
+test('history: real games yield both kinds of spot', () => {
+  const hist = scenariosFromGames(json('data/games.json'));
+  if (!hist.length) return;
+  assert.ok(hist.some((s) => s.id.endsWith('-level')) && hist.some((s) => s.id.endsWith('-gold')));
 });
 
 test('history: a level-7 bleed-out becomes a level spot', () => {

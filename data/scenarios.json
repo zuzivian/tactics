@@ -1488,9 +1488,6 @@
    "levelCost": 30,
    "board": "ok",
    "answer": "roll",
-   "alt": [
-    "level"
-   ],
    "teamHp": 16,
    "partner": {
     "level": 9,

@@ -33,7 +33,7 @@ export const RULES = {
   },
   'level-timing': {
     name: 'Hit the standard level timing',
-    rule: 'Standard line: 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-1, 9 at 5-1 (only when team HP is above 40). Level first, then roll any leftovers if you need board strength.',
+    rule: 'Standard line: 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 3-5, 8 at 4-1, 9 at 5-1 (only when team HP is above 40; otherwise 8). Level first, then roll any leftovers if you need board strength.',
   },
   'slow-roll': {
     name: 'Reroll: slow roll above 50',
@@ -122,7 +122,8 @@ export function expectedSend(sc) {
 export function evaluate(sc) {
   const gold = sc.gold;
   const hp = teamHp(sc);
-  const target = levelTarget(sc);
+  // Level 9 is a greed level: below 40 team HP the target stays at 8.
+  const target = levelTarget(sc) === 9 && hp <= HP.danger ? 8 : levelTarget(sc);
   const cost = levelCost(sc);
   const i = stageIdx(sc.stage);
   const canLevel = sc.level < 10 && gold >= cost;
@@ -142,7 +143,7 @@ export function evaluate(sc) {
       why.push(`You're below the level ${target} timing with gold to spare, so leveling first and rolling the rest is also fine.`);
     }
     why.push(`${gold} gold earns at most ${interestOf(gold)} interest; it's worth more as upgrades this turn.`);
-  } else if (sc.level < target && canLevel && !(target === 9 && hp <= HP.danger)) {
+  } else if (sc.level < target && canLevel) {
     rule = 'level-timing';
     best = 'level';
     why.push(`It's ${sc.stage} and you're level ${sc.level}; the ${sc.line === 'reroll' && !sc.rerollDone ? `reroll level for this line is ${target}` : `standard timing is level ${target}`}.`);
@@ -305,7 +306,16 @@ export function scenariosFromGames(data, { max = 10 } = {}) {
       }
     }
   }
-  return spots.sort((a, b) => b.weight - a.weight).slice(0, max);
+  // Worst first within each kind, alternating kinds so one doesn't crowd out the other.
+  const byKind = (k) => spots.filter((x) => x.id.endsWith(k)).sort((a, b) => b.weight - a.weight);
+  const lv = byKind('-level');
+  const gd = byKind('-gold');
+  const out = [];
+  while (out.length < max && (lv.length || gd.length)) {
+    if (lv.length) out.push(lv.shift());
+    if (gd.length && out.length < max) out.push(gd.shift());
+  }
+  return out;
 }
 
 // ---- Page -----------------------------------------------------------------
