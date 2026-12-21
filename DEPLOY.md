@@ -7,7 +7,7 @@ The site is plain static files: `index.html`, `css/`, `js/`, `data/`. The only b
 1. In Vercel, **Add New → Project**, import `zuzivian/tactics` (the GitHub repo is private; grant the Vercel GitHub app access to it).
 2. Settings for the project:
    - Framework preset: **Other**
-   - Build command: `npm run build` (icon fetch; set in `vercel.json`). Optional env `DDRAGON_VERSION` pins a Data Dragon version; default is the newest.
+   - Build command: set in `vercel.json`. It calls `node scripts/fetch-icons.mjs` directly (not npm: Vercel's build dir may have no `package.json`), never fails on the icon fetch (60 s budget, 10 s per request), and fails only if `index.html` is missing from the build dir, so an empty site is never published. Optional env `DDRAGON_VERSION` pins a Data Dragon version; default is the newest.
    - Install command: none
    - Output directory: `.` (repo root). `vercel.json` already sets these.
    - Production branch: **main**

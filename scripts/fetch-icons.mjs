@@ -88,7 +88,8 @@ export function manifestSource(version, matched) {
     + `export const VERSION = ${JSON.stringify(version ?? null)};\nexport const ICONS = ${JSON.stringify(icons, null, 1)};\n`;
 }
 
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 10000; // per request
+const BUDGET_MS = 60000; // whole fetch; afterwards keep what's downloaded
 
 async function getJson(fetchImpl, url) {
   const r = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -104,7 +105,9 @@ const EMPTY = () => Object.fromEntries(Object.keys(KINDS).map((k) => [k, {}]));
  * so a Vercel build still succeeds.
  * @returns {Promise<{ok:boolean, version:string|null, count:number, error?:string}>}
  */
-export async function fetchIcons({ root = ROOT, version: pinned = process.env.DDRAGON_VERSION, fetchImpl = globalThis.fetch, log = console.error } = {}) {
+export async function fetchIcons({ root = ROOT, version: pinned = process.env.DDRAGON_VERSION, fetchImpl = globalThis.fetch, log = console.error, budgetMs = BUDGET_MS } = {}) {
+  const deadline = Date.now() + budgetMs;
+  const late = () => Date.now() > deadline;
   const outDir = new URL('assets/tft/', root);
   const writeManifest = (version, matched) => {
     mkdirSync(outDir, { recursive: true });
@@ -122,6 +125,7 @@ export async function fetchIcons({ root = ROOT, version: pinned = process.env.DD
     const wanted = collectNames(docs);
     const indexes = {};
     for (const [kind, { file }] of Object.entries(KINDS)) {
+      if (late()) throw new Error('time budget spent before indexes loaded');
       indexes[kind] = buildIndex(kind, await getJson(fetchImpl, `${DD}/cdn/${version}/data/en_US/${file}.json`));
     }
     const { matched, missing } = plan(wanted, indexes);
@@ -130,6 +134,7 @@ export async function fetchIcons({ root = ROOT, version: pinned = process.env.DD
       const dir = new URL(`${kind}/`, outDir);
       mkdirSync(dir, { recursive: true });
       for (const [k, e] of Object.entries(m)) {
+        if (late()) { delete m[k]; continue; }
         try {
           const r = await fetchImpl(`${DD}/cdn/${version}/img/${e.image.group}/${e.image.full}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
           if (!r.ok) throw new Error(String(r.status));
@@ -139,6 +144,7 @@ export async function fetchIcons({ root = ROOT, version: pinned = process.env.DD
       }
       log(`${kind}: ${Object.keys(m).length} icons${missing[kind].length ? `, no match for ${missing[kind].join(', ')}` : ''}`);
     }
+    if (late()) log('time budget spent: kept the icons downloaded so far');
     writeManifest(version, matched);
     log(`wrote assets/tft (Data Dragon ${version}, ${count} icons)`);
     return { ok: true, version, count };
@@ -160,6 +166,8 @@ async function main(argv) {
     for (const k of Object.keys(KINDS)) console.error(`${k}: ${Object.keys(matched[k]).length} matched, missing: ${missing[k].join(', ') || 'none'}`);
     return;
   }
+  // Hard stop so a hung socket can never stall a deploy.
+  setTimeout(() => { console.error('icon fetch hard timeout; exiting 0'); process.exit(argv.includes('--strict') ? 1 : 0); }, BUDGET_MS + 30000).unref();
   const res = await fetchIcons({ version: vi >= 0 ? argv[vi + 1] : undefined });
   // --strict for local use: fail loudly. Default (Vercel build) always exits 0.
   if (!res.ok && argv.includes('--strict')) process.exit(1);
