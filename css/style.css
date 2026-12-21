@@ -290,3 +290,28 @@ td.detail { white-space: normal; background: #0d1a2c; padding: 10px 8px 14px; }
 @media (max-width: 1100px) {
   td.detail > * { position: sticky; left: 8px; max-width: calc(100vw - 50px); }
 }
+
+/* ---------- game plan (plan.html) ---------- */
+.pregame { border: 2px solid var(--warn); background: var(--warn-bg); color: var(--text); border-radius: 6px; padding: 10px 12px; margin: 8px 0 12px; font-weight: 600; }
+.pregame span { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.pairs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.pair { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px 14px; align-items: start; }
+.pair .rank {
+  grid-row: span 2; width: 30px; height: 34px; clip-path: var(--hexv); display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 800; color: #0a1424; background: linear-gradient(160deg, var(--gold-hi), var(--gold));
+}
+.pair > div:not(.rank):not(.note) { border-left: 3px solid var(--border-2); padding-left: 10px; min-width: 0; }
+.pair > .pc-nat { border-left-color: var(--nat) !important; }
+.pair > .pc-allison { border-left-color: var(--allison) !important; }
+.pair > .note:last-child { grid-column: 2 / -1; }
+.pair .note.ok { color: var(--teal); }
+.pair .who { font-weight: 700; margin-bottom: 4px; }
+.pair .small, .small { color: var(--warn); }
+.comp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 2px; }
+.carry { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.core { font-size: 12px; color: var(--text-3); margin-top: 4px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.core .minis { margin-left: 0; flex-wrap: wrap; }
+.comps { display: grid; gap: 8px; }
+.comps td { vertical-align: middle; }
+tr.thin td { opacity: 0.75; }
+@media (max-width: 760px) { .pair { grid-template-columns: 30px 1fr; } .pair > div:not(.rank) { grid-column: 2; } }

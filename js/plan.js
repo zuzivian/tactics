@@ -5,6 +5,7 @@
 // Augments are not used at all, so no Legend or Legend-augment stats appear.
 
 import { outcome, contestedUnits } from './analysis.js';
+import * as ui from './ui.js';
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const round1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
@@ -238,7 +239,7 @@ export function buildPlan(data, { pool = 'doubleup', set = 'current' } = {}) {
 // ---------- page ----------
 if (typeof document !== 'undefined') {
   const $ = (s) => document.querySelector(s);
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const { esc } = ui;
   const state = { data: null, pool: 'doubleup', set: 'current' };
 
   const seg = (el, options, current, onPick) => {
@@ -246,13 +247,32 @@ if (typeof document !== 'undefined') {
     el.onclick = (e) => { const b = e.target.closest('button'); if (b) onPick(b.dataset.k); };
   };
   const pct = (k, n) => (n ? `${Math.round((100 * k) / n)}%` : '—');
-  const compLine = (c) => `<strong>${esc(c.trait)}</strong>${c.carry ? ` · ${esc(c.carry)} carry` : ''}`;
+  // Unit cost/star and trait tier lookups from the games themselves (for hex colours).
+  let unitInfo = new Map();
+  let traitStyle = new Map();
+  const indexGames = (games) => {
+    unitInfo = new Map(); traitStyle = new Map();
+    for (const g of [...games].sort((a, b) => (a.datetime ?? 0) - (b.datetime ?? 0))) {
+      for (const [s, p] of Object.entries(g.players || {})) {
+        for (const u of p.units || []) if (u.name) unitInfo.set(u.name, { name: u.name, cost: u.cost });
+        for (const t of p.traits || []) {
+          const k = `${s}|${t.name}`;
+          traitStyle.set(k, Math.max(traitStyle.get(k) ?? 0, t.style ?? 0));
+        }
+      }
+    }
+  };
+  const unitOf = (name) => unitInfo.get(name) ?? { name };
+  const traitBadge = (c) => ui.trait({ name: c.trait, style: traitStyle.get(`${c.slug}|${c.trait}`) ?? 0 });
+  const minis = (names) => (names.length ? `<span class="minis">${names.map((n) => ui.unitMini(unitOf(n))).join('')}</span>` : '<span class="muted">—</span>');
+  const compLine = (c) => `<div class="comp-line">${traitBadge(c)}${c.carry ? `<span class="carry">${ui.unitMini(unitOf(c.carry))}<span>${esc(c.carry)} <span class="muted">carry</span></span></span>` : ''}</div>`;
   const f1 = (x) => (x == null ? '—' : x.toFixed(1));
   const stats = (c) => `avg ${f1(c.avg)} · top-4 ${pct(c.top4, c.n)} · ${pl(c.n, 'game')}${c.n < 5 ? ' <span class="small">(small sample)</span>' : ''}`;
 
   const render = () => {
     const { data } = state;
     const plan = buildPlan(data, { pool: state.pool, set: state.set });
+    indexGames(data.games);
     const { slugs } = plan;
     const label = (s) => esc(data.players[s]?.label ?? s);
     const cur = currentSet(data.games);
@@ -264,10 +284,10 @@ if (typeof document !== 'undefined') {
     const haveBoth = slugs.length >= 2 && slugs.every((s) => plan.comps[s].length);
     $('#pairs').innerHTML = plan.pairs.length
       ? plan.pairs.map((p, i) => `<li class="card pair">
-          <div class="rank">${i + 1}</div>
-          <div><span class="swatch sw-${esc(slugs[0])}"></span>${label(slugs[0])}: ${compLine(p.a)}<div class="note">${stats(p.a)}</div></div>
-          <div><span class="swatch sw-${esc(slugs[1])}"></span>${label(slugs[1])}: ${compLine(p.b)}<div class="note">${stats(p.b)}</div></div>
-          <div class="note">No shared core units.</div>
+          <div class="rank" aria-label="Pair ${i + 1}">${i + 1}</div>
+          <div class="pc-${esc(slugs[0])}"><div class="who"><span class="swatch sw-${esc(slugs[0])}"></span>${label(slugs[0])}</div>${compLine(p.a)}<div class="note">${stats(p.a)}</div><div class="core">Core ${minis(p.a.core)}</div></div>
+          <div class="pc-${esc(slugs[1])}"><div class="who"><span class="swatch sw-${esc(slugs[1])}"></span>${label(slugs[1])}</div>${compLine(p.b)}<div class="note">${stats(p.b)}</div><div class="core">Core ${minis(p.b.core)}</div></div>
+          <div class="note ok">✓ No shared core units: you won't fight over the same copies.</div>
         </li>`).join('')
       : `<li class="note">${haveBoth
         ? 'No comp pair without shared core units has at least 2 games each yet.'
@@ -275,7 +295,7 @@ if (typeof document !== 'undefined') {
 
     $('#comps').innerHTML = slugs.map((s) => {
       const cs = plan.comps[s];
-      const rows = cs.map((c) => `<tr${c.n < 3 ? ' class="muted"' : ''}><td>${esc(c.trait)}</td><td>${esc(c.carry ?? '—')}</td><td class="num">${f1(c.avg)}</td><td class="num">${pct(c.top4, c.n)}</td><td class="num">${c.n}</td><td>${esc(c.core.join(', ') || '—')}</td></tr>`).join('');
+      const rows = cs.map((c) => `<tr${c.n < 3 ? ' class="muted thin"' : ''}><td>${traitBadge(c)}</td><td>${c.carry ? `<span class="oc-name">${ui.unitMini(unitOf(c.carry))}${esc(c.carry)}</span>` : '—'}</td><td class="num">${f1(c.avg)}</td><td class="num">${pct(c.top4, c.n)}</td><td class="num">${c.n}</td><td>${minis(c.core)}</td></tr>`).join('');
       return `<div class="card scroll"><h3><span class="swatch sw-${esc(s)}"></span>${label(s)}</h3>${cs.length
         ? `<table><thead><tr><th>Core trait</th><th>Usual carry</th><th class="num">Avg</th><th class="num">Top-4</th><th class="num">n</th><th>Core units (itemized)</th></tr></thead><tbody>${rows}</tbody></table>`
         : '<p class="note">No games in this selection.</p>'}</div>`;

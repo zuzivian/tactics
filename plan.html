@@ -7,17 +7,6 @@
   <meta name="description" content="Static pre-game TFT Double Up plan built from completed matches.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/style.css">
-  <style>
-    .pregame { border: 2px solid var(--warn); background: var(--warn-bg); color: var(--text); border-radius: 6px; padding: 10px 12px; margin: 8px 0 12px; font-weight: 600; }
-    .pregame span { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); margin-top: 2px; }
-    .pairs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-    .pair { display: grid; grid-template-columns: 28px 1fr 1fr; gap: 4px 12px; align-items: start; }
-    .pair .rank { font-size: 20px; font-weight: 650; color: var(--text-3); grid-row: span 2; }
-    .pair > .note:last-child { grid-column: 2 / -1; }
-    .pair .small { color: var(--warn); }
-    .comps { display: grid; gap: 8px; }
-    @media (max-width: 760px) { .pair { grid-template-columns: 24px 1fr; } .pair > div:not(.rank) { grid-column: 2; } }
-  </style>
 </head>
 <body>
   <header class="site">
@@ -26,7 +15,7 @@
       <nav aria-label="Sections">
         <a href="./">Debrief</a>
         <a href="plan.html" aria-current="page">Game plan</a>
-        <span class="soon" title="Coming later">Trainer</span>
+        <a href="trainer.html">Trainer</a>
       </nav>
     </div>
   </header>
