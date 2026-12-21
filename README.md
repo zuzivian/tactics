@@ -13,7 +13,6 @@ A personal, post-game TFT coach for a Double Up duo. Static site, no accounts, n
 ```
 scripts/ingest.mjs        offline ingest (rate-limited for dev keys: 20/s, 100/2 min)
 scripts/lib/normalize.mjs Riot match → per-game summary; Double Up pairing
-scripts/lib/lolchess.mjs  parser for a manually compiled lolchess table (optional second source)
 scripts/make-sample.mjs   writes data/sample-games.json (invented, for ?sample previews)
 js/analysis.js            rules-based stats + habits (shared by page and tests)
 js/debrief.js             page rendering
@@ -41,8 +40,8 @@ Icons come from Riot's Data Dragon at deploy time: Vercel's build (`npm run buil
   games: [ Game ]               // newest first
 }
 Game {
-  id: "NA1_123..." | "lolchess:<key>",
-  source: "riot" | "lolchess",
+  id: "NA1_123...",
+  source: "riot",
   datetime: ms epoch | null, lengthSec, set, queueId,
   mode: "doubleup" | "ranked" | "normal" | "hyperroll" | "revival" | "other",
   together: bool,               // both tracked players on the same Double Up team
@@ -60,9 +59,12 @@ Player {
 }
 ```
 
-Names are display names (`TFT13_Jinx` → `Jinx`, `TFT_Item_InfinityEdge` → `Infinity Edge`). lolchess rows leave goldLeft/lastRound/stage/timeEliminated/damage null. "Revival" games carry the revived set's number (e.g. 4, 7, 10).
+Names are display names (`TFT13_Jinx` → `Jinx`, `TFT_Item_InfinityEdge` → `Infinity Edge`). "Revival" games carry the revived set's number (e.g. 4, 7, 10).
 
 ## Policy guardrails
+
+The official Riot API is the only data source. Third-party sites (e.g. lolchess.gg) are not scraped or imported: their terms restrict reuse.
+
 
 Post-game data from the official API only. No live-client data, memory reading, overlays or automation; nothing adapts to a game in progress or tracks opponents. No stats are shown for Legend augments. The Riot API key never enters git, the site or the browser.
 

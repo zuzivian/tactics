@@ -87,7 +87,7 @@ function renderGold(games, slugs, players) {
       return `<div class="tile"><div class="k"><span class="swatch sw-${esc(s)}"></span>${name}: out with ${GOLD_WASTE}+ gold</div><div class="v">${r.wasted}/${r.n}</div><div class="d">${pct(r.wasted, r.n)}% of eliminations · ${r.big} times 30+</div></div>`
         + `<div class="tile"><div class="k">${name}: median gold at elimination</div><div class="v">${r.median ?? '—'}</div><div class="d">${r.total.toLocaleString()} gold unspent in total${cmp ? ` · ${esc(cmp)}` : ''}</div></div>`;
     }).join('')
-    : '<p class="note">No eliminations with gold data in this view (lolchess rows have no gold).</p>';
+    : '<p class="note">No eliminations with gold data in this view.</p>';
 
   // strip chart: gold at elimination per game
   const box = $('#gold-chart');

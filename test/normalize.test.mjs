@@ -5,7 +5,6 @@ import {
   normalizeRiotMatch, stageRound, prettyItem, prettyAugment, prettyUnit, prettyTrait,
   modeOf, costOf, mergeGames, isLegendAugment,
 } from '../scripts/lib/normalize.mjs';
-import { parseLolchessMarkdown, parseUnit } from '../scripts/lib/lolchess.mjs';
 
 const fx = (f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url)));
 const PUUIDS = { nat: 'puuid-nat-fixture', allison: 'puuid-allison-fixture' };
@@ -95,21 +94,6 @@ test('match without tracked players returns null', () => {
   assert.equal(normalizeRiotMatch(fx('match-ranked.json'), { nat: 'nobody' }), null);
 });
 
-test('lolchess table parses into paired games', () => {
-  const games = parseLolchessMarkdown(readFileSync(new URL('./fixtures/lolchess-sample.md', import.meta.url), 'utf8'), PLAYERS);
-  assert.equal(games.length, 2);
-  const duo = games.find((g) => g.mode === 'doubleup');
-  assert.equal(duo.together, true);
-  assert.equal(duo.teamPlacement, 2);
-  assert.ok(duo.id.startsWith('lolchess:'));
-  assert.notEqual(games[0].id, games[1].id);
-  assert.equal(duo.players.nat.units[0].name, 'Jinx');
-  assert.equal(duo.players.nat.units[0].star, 2);
-  assert.deepEqual(duo.players.nat.units[0].items, ['Infinity Edge', 'Last Whisper']);
-  assert.equal(duo.players.nat.goldLeft, null);
-  assert.deepEqual(duo.players.allison.traits[0], { name: 'Bruiser', units: 4, tier: null, tierTotal: null, style: null });
-  assert.equal(parseUnit('Vi ★★').star, 2);
-});
 
 test('mergeGames prefers Riot and de-dupes by day + placements', () => {
   const riot = [{ id: 'A', datetime: Date.parse('2025-11-02T22:00:00Z'), mode: 'doubleup', players: { nat: { placement: 3 } } }];
