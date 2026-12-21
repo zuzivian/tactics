@@ -1,12 +1,14 @@
-// Trainer page: a full Double Up econ run against seven simulated players.
-// Out-of-game practice only; nothing here reads or reacts to a real game.
-// All game logic lives in trainer-sim.js.
+// Trainer page: a full Double Up econ run against seven simulated players, laid
+// out as an autobattler table in the site's own theme (shop, bench, hex board,
+// lobby ladder). Out-of-game practice only; nothing here reads or reacts to a
+// real game. All game logic lives in trainer-sim.js.
 
 import {
   newGame, startRound, endRound, roll, buyXp, sendSpare, spareFor, you, partnerOf, boardUnits, strength,
   interest, goldToLevel, XP_TO_NEXT, debrief, calibrate, habitsFor, rosterFromGames, randomSeed, STYLES,
+  buyShop, sellUnit, sellValue, moveUnit, unitsAt, BOARD_ROWS, BOARD_COLS, BENCH, START_HP, buildSchedule,
 } from './trainer-sim.js';
-import { esc, unitMini, board as boardHtml, placeBadge } from './ui.js';
+import { esc, placeBadge, iconSrc, initials } from './ui.js';
 
 const STORE_KEY = 'tactics.trainer.runs.v2';
 function loadRuns() {
@@ -24,6 +26,21 @@ export const describe = (d) => {
   if (d.sent) bits.push(`sent ${d.sent}`);
   return bits.join(', ') || 'held';
 };
+const KIND = { pvp: 'PvP', pve: 'PvE', carousel: 'Carousel' };
+const KIND_SHORT = { pvp: '⚔', pve: '◆', carousel: '◎' };
+const SCHEDULE = buildSchedule();
+
+// Portrait: Data Dragon art via ui.js when available, initials otherwise
+// (ui.js swaps a broken image for its initials).
+function pic(name) {
+  const src = iconSrc('champion', name);
+  return src
+    ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-fb="${esc(initials(name))}">`
+    : `<span class="fb" aria-hidden="true">${esc(initials(name))}</span>`;
+}
+const token = (u) => `<span class="tok tc${u.cost}" aria-hidden="true"><span class="tok-in">${pic(u.name)}</span></span>`
+  + `<span class="stars${u.star >= 3 ? ' s3' : ''}" aria-hidden="true">${'★'.repeat(u.star)}</span>`;
+const unitLabel = (u) => `${u.name}, ${u.star}-star, ${u.cost}-cost`;
 
 async function boot() {
   const $ = (s) => document.querySelector(s);
@@ -39,7 +56,7 @@ async function boot() {
   const { set, roster } = rosterFromGames(data.games);
   const slugs = Object.keys(data.players || {}).length ? Object.keys(data.players) : ['nat', 'allison'];
   const labelOf = (s) => data.players?.[s]?.label || s;
-  const state = { as: slugs.includes(params.get('as')) ? params.get('as') : slugs[0], game: null, runs: loadRuns(), recorded: false };
+  const state = { as: slugs.includes(params.get('as')) ? params.get('as') : slugs[0], game: null, runs: loadRuns(), recorded: false, sel: null };
 
   $('#calib').textContent = `${note}Calibrated from ${calib.n} player-games (Double Up together, revival queues excluded): combat sharpness β ${calib.beta}${calib.fitted !== calib.beta ? ` (fit ${calib.fitted}, clamped)` : ''}. `
     + `Champion pool: ${set ? `Set ${set} units seen in your games` : 'default roster'} (${roster.length} champions).`;
@@ -61,6 +78,7 @@ async function boot() {
     state.game = newGame({ seed, roster, calib, partnerHabits: habits, you: labelOf(state.as), partner: labelOf(partnerSlug) });
     state.habits = habits;
     state.recorded = false;
+    state.sel = null;
     $('#seed').value = state.game.seed;
     try {
       const url = new URL(location.href);
@@ -72,53 +90,150 @@ async function boot() {
     render();
   }
 
-  const tile = (k, v, d = '') => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`;
+  // ---- rendering --------------------------------------------------------
 
   function render() {
     const g = state.game;
-    const me = you(g);
-    const pt = partnerOf(g);
     $('#debrief').hidden = !g.over;
     $('#play').hidden = g.over;
     if (g.over) { renderDebrief(); return; }
+    renderStage();
+    renderBanner();
+    renderBoard();
+    renderHud();
+    renderShop();
+    renderLadder();
+    renderPartner();
+    renderSel();
+    const me = you(g);
     const t = g.turn;
-    const inc = me.lastIncome || { base: 0, interest: 0, streak: 0 };
-    const streak = me.streak > 0 ? `${me.streak}-win streak` : me.streak < 0 ? `${-me.streak}-loss streak` : 'no streak';
-    $('#tiles').innerHTML = [
-      tile('Round', esc(t.round), t.kind === 'pve' ? 'PvE' : 'PvP'),
-      tile('Team HP', g.teams[0].hp, 'shared with your partner'),
-      tile('Gold', me.gold, `got +${inc.base} base +${inc.interest} interest +${inc.streak} streak`),
-      tile('Level', me.level, me.level < 10 ? `${me.xp}/${XP_TO_NEXT[me.level]} XP · ${goldToLevel(me)}g to level` : 'max'),
-      tile('Interest next round', `+${interest(me.gold)}`, streak),
-    ].join('');
-    const { board, bench } = boardUnits(me);
-    $('#shop').innerHTML = me.shop.map((u) => (u ? unitMini({ name: u.name, cost: u.cost }) : '<span class="muted">bought</span>')).join(' ') || '<span class="muted">empty</span>';
-    $('#board').innerHTML = boardHtml(board.map((u) => ({ name: u.name, cost: u.cost, star: u.star })))
-      + `<p class="chips">Strength ${strength(me).toFixed(1)} · ${board.length}/${me.level} slots${bench.length ? ` · bench: ${bench.map((u) => `${esc(u.name)} ${u.star}★`).join(', ')}` : ''}</p>`;
-    $('#partner').innerHTML = `<dl class="kv"><dt>Level</dt><dd>${pt.level}</dd><dt>Gold</dt><dd>${pt.gold}</dd><dt>Strength</dt><dd>${strength(pt).toFixed(1)}</dd></dl>`
-      + boardHtml(boardUnits(pt).board.map((u) => ({ name: u.name, cost: u.cost, star: u.star })))
-      + `<p class="note">Plays ${esc(pt.name)}'s own habits: level curve from their games, and keeps about ${state.habits.hoard} gold even when the team is low (${esc(pt.name)} ended ${Math.round(state.habits.dieWithGoldRate * 100)}% of late games with 10+ gold).</p>`;
-    const spare = spareFor(me, pt);
-    $('#send .d').textContent = spare ? `${spare.name} (${spare.cost}-cost)` : 'nothing they need';
-    $('#send').disabled = !spare;
     $('#roll').disabled = me.gold < 2;
     $('#xp').disabled = me.gold < 4 || me.level >= 10;
-    $('#did').textContent = `This round so far: ${describe({ xpBuys: me.xpBuys - t.xp0, rolls: me.rolls - t.rolls0, sent: me.sent - t.sent0 })}.`;
-    $('#lobby').innerHTML = `<table><thead><tr><th>Team</th><th>Players</th><th class="num">HP</th></tr></thead><tbody>${g.teams.map((tm) => {
-      const ps = g.players.filter((p) => p.team === tm.id);
-      const who = tm.id === 0 ? `${esc(me.name)} + ${esc(pt.name)}` : ps.map((p) => `<span title="${esc(STYLES[p.style])}">${esc(p.name)} (lv ${p.level})</span>`).join(' + ');
-      return `<tr><td>${tm.id === 0 ? 'You' : tm.id}</td><td>${who}</td><td class="num">${tm.placement ? `out (${tm.placement})` : tm.hp}</td></tr>`;
-    }).join('')}</tbody></table>`;
-    const nm = (id) => g.players.find((p) => p.id === id)?.name;
+    $('#did').textContent = `This round: ${describe({ xpBuys: me.xpBuys - t.xp0, rolls: me.rolls - t.rolls0, sent: me.sent - t.sent0 })}.`;
+  }
+
+  function renderStage() {
+    const g = state.game;
+    const rd = SCHEDULE[g.ri];
+    const rounds = SCHEDULE.filter((r) => r.stage === rd.stage);
+    $('#stage').innerHTML = `<div class="stage-num">${rd.stage}-${rd.round}<small>${KIND[rd.kind]}</small></div>
+      <div class="rounds">${rounds.map((r) => `<span class="${r.round === rd.round ? 'now' : r.round < rd.round ? 'done' : ''}" title="${rd.stage}-${r.round} ${KIND[r.kind]}">${r.round}<br>${KIND_SHORT[r.kind]}</span>`).join('')}</div>
+      <p class="legend-k">⚔ PvP · ◎ carousel · ◆ PvE</p>`;
+  }
+
+  function renderBanner() {
+    const g = state.game;
     const ours = (id) => id === 'you' || id === 'partner';
+    const nm = (id) => g.players.find((p) => p.id === id)?.name;
     const mine = g.log.filter((r) => ours(r.a) || ours(r.b));
-    $('#log').innerHTML = mine.length ? `<ul class="habits">${mine.map((r) => {
+    if (!mine.length) {
+      $('#banner').innerHTML = `<div class="result"><b>${g.lastKind === 'pve' ? 'PvE round won' : 'No fight yet'}</b><p>Fights resolve when you end the round.</p></div>`;
+      return;
+    }
+    const lost = mine.filter((r) => !ours(r.winner));
+    const dmg = lost.reduce((n, r) => n + r.dmg, 0);
+    const cls = !lost.length ? 'win' : lost.length === mine.length ? 'loss' : 'mixed';
+    const head = !lost.length ? 'Both boards won' : lost.length === mine.length ? `Both lost · team −${dmg} HP` : `Split · team −${dmg} HP`;
+    $('#banner').innerHTML = `<div class="result ${cls}"><b>${esc(g.lastRound || '')} ${head}</b>${mine.map((r) => {
       const us = ours(r.a) ? r.a : r.b;
       const opp = us === r.a ? r.b : r.a;
-      const lost = !ours(r.winner);
       const odds = us === r.a ? r.pa : 100 - r.pa;
-      return `<li${lost ? ' class="warn"' : ''}><span class="tag">${lost ? 'Loss' : 'Win'}</span>${esc(nm(us))} vs ${esc(nm(opp))}${r.ghost ? ' (ghost)' : ''}: ${lost ? `team took ${r.dmg}` : 'won'} <span class="muted">(${odds}% to win)</span></li>`;
-    }).join('')}</ul>` : '<p class="muted">No fights yet.</p>';
+      return `<p>${esc(nm(us))} ${ours(r.winner) ? 'beat' : 'lost to'} ${esc(nm(opp))}${r.ghost ? ' (ghost)' : ''} · ${odds}% to win</p>`;
+    }).join('')}</div>`;
+  }
+
+  function renderBoard() {
+    const me = you(state.game);
+    const at = (r, c) => me.units.find((u) => u.loc.t === 'board' && u.loc.r === r && u.loc.c === c);
+    let html = '';
+    for (let r = 0; r < BOARD_ROWS; r++) {
+      html += `<div class="hexrow${r % 2 ? ' odd' : ''}" role="row">`;
+      for (let c = 0; c < BOARD_COLS; c++) {
+        const u = at(r, c);
+        const sel = u && u.id === state.sel;
+        html += `<button type="button" class="cell${sel ? ' sel' : ''}${state.sel && !u ? ' target' : ''}" data-t="board" data-r="${r}" data-c="${c}"${u ? ` data-id="${u.id}" draggable="true"` : ''} aria-label="${u ? esc(unitLabel(u)) : `Empty hex ${r + 1}-${c + 1}`}">${u ? token(u) : ''}</button>`;
+      }
+      html += '</div>';
+    }
+    $('#hexboard').innerHTML = html;
+    let bench = '';
+    for (let i = 0; i < BENCH; i++) {
+      const u = me.units.find((x) => x.loc.t === 'bench' && x.loc.i === i);
+      const sel = u && u.id === state.sel;
+      bench += `<button type="button" class="slot${sel ? ' sel' : ''}" data-t="bench" data-i="${i}"${u ? ` data-id="${u.id}" draggable="true"` : ''} aria-label="${u ? esc(unitLabel(u)) : `Empty bench slot ${i + 1}`}">${u ? token(u) : ''}</button>`;
+    }
+    $('#bench').innerHTML = bench;
+  }
+
+  function renderHud() {
+    const g = state.game;
+    const me = you(g);
+    const inc = me.lastIncome || { base: 0, interest: 0, streak: 0 };
+    const need = me.level < 10 ? XP_TO_NEXT[me.level] : 1;
+    const pct = me.level < 10 ? Math.round((me.xp / need) * 100) : 100;
+    const nb = unitsAt(me, 'board').length;
+    const streak = me.streak > 0 ? `${me.streak}-win streak` : me.streak < 0 ? `${-me.streak}-loss streak` : 'no streak';
+    $('#hud').innerHTML = `
+      <span class="gold" title="Gold">${me.gold}</span>
+      <span><span class="lvl">Lv ${me.level}</span><span class="xpbar" role="progressbar" aria-label="XP" aria-valuenow="${me.xp}" aria-valuemax="${need}"><i style="width:${pct}%"></i></span>
+        <span class="muted">${me.level < 10 ? `${me.xp}/${need} XP · ${goldToLevel(me)}g to level` : 'max level'}</span></span>
+      <span title="Interest next round">Interest <span class="pips">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= interest(me.gold) ? 'on' : ''}"></i>`).join('')}</span></span>
+      <span class="muted">Board ${nb}/${me.level} · strength ${strength(me).toFixed(1)} · ${streak} · last income +${inc.base}+${inc.interest}+${inc.streak}</span>`;
+  }
+
+  function renderShop() {
+    const me = you(state.game);
+    $('#shop').innerHTML = me.shop.map((u, i) => {
+      if (!u) return `<div class="card-u empty" aria-label="Slot ${i + 1} empty">—</div>`;
+      const own = me.copies.get(u.name) || 0;
+      const can = me.gold >= u.cost;
+      return `<button type="button" class="card-u tc${u.cost}" data-slot="${i}" ${can ? '' : 'disabled'} aria-label="Buy ${esc(u.name)}, ${u.cost} gold${own ? `, you hold ${own}` : ''} (key ${i + 1})">
+        <span class="pic"><span class="key">${i + 1}</span>${own ? `<span class="own">×${own}</span>` : ''}${pic(u.name)}</span>
+        <span class="meta"><b>${esc(u.name)}</b><span>${u.cost}g</span></span></button>`;
+    }).join('');
+  }
+
+  function renderLadder() {
+    const g = state.game;
+    const me = you(g);
+    const teams = [...g.teams].sort((a, b) => (a.placement ?? 0) - (b.placement ?? 0) || b.hp - a.hp);
+    $('#ladder').innerHTML = teams.map((tm) => {
+      const ps = g.players.filter((p) => p.team === tm.id);
+      const hp = Math.max(0, tm.hp);
+      const name = tm.id === 0 ? 'You' : `Team ${tm.id}`;
+      return `<li class="team${tm.id === 0 ? ' us' : ''}${tm.placement ? ' out' : ''}">
+        <div class="row"><b>${name}</b><span>${tm.placement ? `out · ${tm.placement}` : `${hp} HP`}</span></div>
+        <div class="hpbar" role="meter" aria-label="${name} HP" aria-valuenow="${hp}" aria-valuemax="${START_HP}"><i style="width:${(hp / START_HP) * 100}%"></i></div>
+        <div class="who">${ps.map((p) => `<span title="${esc(STYLES[p.style] || 'You')}">${esc(p === me ? 'You' : p.name)} · lv ${p.level}</span>`).join('<br>')}</div></li>`;
+    }).join('');
+  }
+
+  function renderPartner() {
+    const g = state.game;
+    const pt = partnerOf(g);
+    const me = you(g);
+    $('#pt-name').textContent = `Partner: ${pt.name}`;
+    const units = boardUnits(pt).board;
+    $('#partner').innerHTML = `<div class="row"><span class="gold-s">${pt.gold} gold</span> · lv ${pt.level} · strength ${strength(pt).toFixed(1)}</div>
+      <div class="minis">${units.map((u) => `<span class="tok tc${u.cost}" title="${esc(unitLabel(u))}"><span class="tok-in">${pic(u.name)}</span></span>`).join('') || '<span class="muted">No units</span>'}</div>
+      <p class="note">Plays ${esc(pt.name)}'s habits: their level curve, and keeps about ${state.habits.hoard} gold even when the team is low (${Math.round(state.habits.dieWithGoldRate * 100)}% of their late games ended with 10+ gold).</p>`;
+    const spare = spareFor(me, pt);
+    $('#send').innerHTML = spare ? `Send ${esc(spare.name)} <small>a bench copy they hold · S</small>` : 'Send <small>nothing on your bench they hold · S</small>';
+    $('#send').disabled = !spare;
+  }
+
+  function renderSel() {
+    const me = you(state.game);
+    const u = me.units.find((x) => x.id === state.sel);
+    $('#selbar').innerHTML = u
+      ? `<span>Selected: <b>${esc(u.name)}</b> ${'★'.repeat(u.star)} (${u.cost}-cost). Click a hex or bench slot to move it.</span>
+         <button type="button" class="btn" id="sell">Sell +${sellValue(u)} <small>X</small></button>
+         <button type="button" class="btn" id="desel">Cancel <small>Esc</small></button>`
+      : '<span class="muted">Click a unit to move or sell it. Drag works too; drop on the shop to sell.</span>';
+    if (u) {
+      $('#sell').onclick = doSell;
+      $('#desel').onclick = () => { state.sel = null; render(); };
+    }
   }
 
   function renderDebrief() {
@@ -129,6 +244,7 @@ async function boot() {
       saveRuns(state.runs);
       state.recorded = true;
     }
+    const tile = (k, v, s = '') => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="d">${s}</div>` : ''}</div>`;
     const mine = state.runs.filter((r) => r.as === state.as);
     const dist = [1, 2, 3, 4].map((k) => mine.filter((r) => r.placement === k).length);
     const avg = mine.length ? (mine.reduce((a, r) => a + r.placement, 0) / mine.length).toFixed(2) : '—';
@@ -162,11 +278,67 @@ async function boot() {
     $('#replay').onclick = () => start(g.seed);
   }
 
-  const act = (fn) => { if (state.game && !state.game.over) { fn(); render(); } };
+  // ---- actions ----------------------------------------------------------
+
+  const live = () => state.game && !state.game.over;
+  const act = (fn) => { if (live()) { fn(); render(); } };
   const doRoll = () => act(() => roll(you(state.game), state.game));
   const doXp = () => act(() => buyXp(you(state.game)));
-  const doSend = () => act(() => sendSpare(you(state.game), partnerOf(state.game)));
-  const doEnd = () => act(() => { endRound(state.game); if (!state.game.over) startRound(state.game); });
+  const doSend = () => act(() => { sendSpare(you(state.game), partnerOf(state.game)); state.sel = null; });
+  const doBuy = (i) => act(() => buyShop(you(state.game), state.game, i));
+  const doSell = () => act(() => { if (state.sel != null) sellUnit(you(state.game), state.game, state.sel); state.sel = null; });
+  const doEnd = () => act(() => {
+    const g = state.game;
+    g.lastRound = g.turn?.round;
+    g.lastKind = g.turn?.kind;
+    endRound(g);
+    state.sel = null;
+    if (!g.over) startRound(g);
+  });
+  const locOf = (el) => (el.dataset.t === 'board' ? { t: 'board', r: Number(el.dataset.r), c: Number(el.dataset.c) } : { t: 'bench', i: Number(el.dataset.i) });
+
+  function clickCell(el) {
+    if (!live()) return;
+    const id = el.dataset.id ? Number(el.dataset.id) : null;
+    if (state.sel == null) {
+      if (id != null) state.sel = id;
+    } else if (id === state.sel) {
+      state.sel = null;
+    } else {
+      moveUnit(you(state.game), state.sel, locOf(el));
+      state.sel = null;
+    }
+    render();
+  }
+  const onCell = (e) => { const el = e.target.closest('[data-t]'); if (el) clickCell(el); };
+  $('#hexboard').onclick = onCell;
+  $('#bench').onclick = onCell;
+  $('#shop').onclick = (e) => { const b = e.target.closest('[data-slot]'); if (b && !b.disabled) doBuy(Number(b.dataset.slot)); };
+
+  // Drag and drop: onto a hex or bench slot moves (swapping), onto the shop sells.
+  document.addEventListener('dragstart', (e) => {
+    const el = e.target.closest?.('[data-id]');
+    if (!el) return;
+    e.dataTransfer.setData('text/plain', el.dataset.id);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  for (const zone of ['#hexboard', '#bench', '#shop']) {
+    $(zone).addEventListener('dragover', (e) => e.preventDefault());
+    $(zone).addEventListener('drop', (e) => {
+      e.preventDefault();
+      const id = Number(e.dataTransfer.getData('text/plain'));
+      if (!id || !live()) return;
+      const me = you(state.game);
+      if (zone === '#shop') sellUnit(me, state.game, id);
+      else {
+        const el = e.target.closest('[data-t]');
+        if (el) moveUnit(me, id, locOf(el));
+      }
+      state.sel = null;
+      render();
+    });
+  }
+
   $('#roll').onclick = doRoll;
   $('#xp').onclick = doXp;
   $('#send').onclick = doSend;
@@ -182,6 +354,9 @@ async function boot() {
     if (!over && k === 'd') doRoll();
     else if (!over && k === 'f') doXp();
     else if (!over && k === 's') doSend();
+    else if (!over && k === 'x') doSell();
+    else if (!over && ['1', '2', '3', '4', '5'].includes(k)) doBuy(Number(k) - 1);
+    else if (!over && k === 'escape') { state.sel = null; render(); }
     else if (!over && (k === 'e' || (k === 'enter' && !e.target.closest?.('button, a')))) doEnd();
     else if (over && k === 'n') start(randomSeed());
     else if (over && k === 'r') start(state.game.seed);

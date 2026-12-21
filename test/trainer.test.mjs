@@ -6,6 +6,7 @@ import {
   buildSchedule, makePool, drawShop, starOf, unitPower, strength, newGame, startRound, endRound, roll, buyXp,
   autoplay, debrief, calibrate, habitsFor, rosterFromGames, usableGames, strongPlan, previewPlan, actionOf,
   sendSpare, spareFor, you, partnerOf, DEFAULT_ROSTER, START_HP, cleanName,
+  buyShop, sellUnit, sellValue, moveUnit, autoField, unitsAt, freeBench,
 } from '../js/trainer-sim.js';
 
 const games = JSON.parse(readFileSync(new URL('../data/games.json', import.meta.url))).games;
@@ -214,20 +215,133 @@ test('debrief: rounds that left the strong line, and gold at death', () => {
   if (g.teams[0].hp <= 0) assert.equal(d.deadWithGold, d.goldAtDeath >= 10);
 });
 
-test('send to partner moves one copy of a unit they hold', () => {
-  const g = newGame({ seed: 'send' });
+// ---- manual shop, bench and board (the human seat) ----
+
+function manualGame(seed = 'manual') {
+  const g = newGame({ seed });
   const me = you(g);
+  me.gold = 100;
+  me.level = 5;
+  return { g, me };
+}
+const shopOf = (...names) => names.map((n) => ({ name: n, cost: DEFAULT_ROSTER.find((u) => u.name === n).cost }));
+
+test('buying a shop slot puts the unit on the bench, pays, and takes it from the pool', () => {
+  const { g, me } = manualGame();
+  me.shop = shopOf('Annie', 'Vi', 'Jinx', 'Ahri', 'Lux');
+  const before = g.pool.get('Jinx');
+  assert.equal(buyShop(me, g, 2), true);
+  assert.equal(me.gold, 96);
+  assert.equal(me.shop[2], null);
+  assert.equal(g.pool.get('Jinx'), before - 1);
+  assert.deepEqual(me.units.map((u) => [u.name, u.star, u.loc]), [['Jinx', 1, { t: 'bench', i: 0 }]]);
+  assert.equal(buyShop(me, g, 2), false); // empty slot
+  me.gold = 1;
+  assert.equal(buyShop(me, g, 3), false); // can't afford
+});
+
+test('star-up: 3 copies make a 2-star, 3 two-stars make a 3-star', () => {
+  const { g, me } = manualGame();
+  for (let i = 0; i < 3; i++) { me.shop = shopOf('Vi'); buyShop(me, g, 0); }
+  assert.deepEqual(me.units.map((u) => [u.name, u.star]), [['Vi', 2]]);
+  assert.equal(me.copies.get('Vi'), 3);
+  for (let i = 0; i < 6; i++) { me.shop = shopOf('Vi'); buyShop(me, g, 0); }
+  assert.deepEqual(me.units.map((u) => [u.name, u.star]), [['Vi', 3]]);
+  assert.equal(me.copies.get('Vi'), 9);
+  assert.equal(unitsAt(me, 'bench').length, 1);
+});
+
+test('star-up keeps the copy that is already on the board', () => {
+  const { g, me } = manualGame();
+  me.shop = shopOf('Lux'); buyShop(me, g, 0);
+  const first = me.units[0];
+  assert.equal(moveUnit(me, first.id, { t: 'board', r: 2, c: 3 }), true);
+  me.shop = shopOf('Lux', 'Lux'); buyShop(me, g, 0); buyShop(me, g, 1);
+  assert.equal(me.units.length, 1);
+  assert.deepEqual([me.units[0].id, me.units[0].star, me.units[0].loc], [first.id, 2, { t: 'board', r: 2, c: 3 }]);
+});
+
+test('full bench blocks a buy unless it completes a star-up', () => {
+  const { g, me } = manualGame();
+  const fill = ['Annie', 'Ziggs', 'Poppy', 'Kayle', 'Nomsy', 'Lillia', 'Seraphine', 'Vi', 'Vi'];
+  for (const n of fill) { me.shop = shopOf(n); assert.equal(buyShop(me, g, 0), true, n); }
+  assert.equal(freeBench(me), -1);
+  me.shop = shopOf('Darius');
+  assert.equal(buyShop(me, g, 0), false);
+  me.shop = shopOf('Vi');
+  assert.equal(buyShop(me, g, 0), true);
+  assert.ok(me.units.some((u) => u.name === 'Vi' && u.star === 2));
+  assert.equal(unitsAt(me, 'bench').length, 8);
+});
+
+test('sell: refunds cost (upgraded non-1-costs lose 1) and returns copies to the pool', () => {
+  assert.equal(sellValue({ cost: 3, star: 1 }), 3);
+  assert.equal(sellValue({ cost: 3, star: 2 }), 8);
+  assert.equal(sellValue({ cost: 1, star: 2 }), 3);
+  assert.equal(sellValue({ cost: 2, star: 3 }), 17);
+  const { g, me } = manualGame();
+  for (let i = 0; i < 3; i++) { me.shop = shopOf('Garen'); buyShop(me, g, 0); }
+  const pool = g.pool.get('Garen');
+  const gold = me.gold;
+  assert.equal(sellUnit(me, g, me.units[0].id), true);
+  assert.equal(me.gold, gold + 8);
+  assert.equal(g.pool.get('Garen'), pool + 3);
+  assert.equal(me.units.length, 0);
+  assert.equal(me.copies.size, 0);
+  assert.equal(sellUnit(me, g, 999), false);
+});
+
+test('board: moves and swaps, capped at your level; position does not change strength', () => {
+  const { g, me } = manualGame();
+  me.level = 2;
+  for (const n of ['Jinx', 'Ahri', 'Annie']) { me.shop = shopOf(n); buyShop(me, g, 0); }
+  const [jinx, ahri, annie] = me.units;
+  assert.equal(moveUnit(me, jinx.id, { t: 'board', r: 0, c: 0 }), true);
+  assert.equal(moveUnit(me, ahri.id, { t: 'board', r: 3, c: 6 }), true);
+  assert.equal(moveUnit(me, annie.id, { t: 'board', r: 1, c: 1 }), false); // board full at level 2
+  const s1 = strength(me);
+  assert.equal(moveUnit(me, annie.id, { t: 'board', r: 0, c: 0 }), true); // swap with Jinx
+  assert.deepEqual(jinx.loc.t, 'bench');
+  assert.equal(moveUnit(me, jinx.id, { t: 'board', r: 0, c: 0 }), true); // swap back
+  assert.equal(moveUnit(me, jinx.id, { t: 'board', r: 2, c: 4 }), true); // reposition
+  assert.equal(strength(me), s1);
+  assert.equal(moveUnit(me, jinx.id, { t: 'board', r: 9, c: 0 }), false);
+  assert.equal(moveUnit(me, jinx.id, { t: 'bench', i: 9 }), false);
+});
+
+test('open board slots are filled from the bench before a fight', () => {
+  const { g, me } = manualGame();
+  for (const n of ['Annie', 'Jinx', 'Lux']) { me.shop = shopOf(n); buyShop(me, g, 0); }
+  me.level = 2;
+  autoField(me);
+  assert.deepEqual(unitsAt(me, 'board').map((u) => u.name).sort(), ['Jinx', 'Lux']);
+  assert.equal(strength(me), unitPower(4, 1) + unitPower(3, 1));
+});
+
+test('rolling never buys for you; the free shop each round is yours to buy from', () => {
+  const g = newGame({ seed: 'nobuy' });
+  const t = startRound(g);
+  const me = you(g);
+  assert.ok(t);
+  const n = me.units.length; // the 1-1 carousel unit
+  assert.ok(n <= 1);
+  assert.equal(me.shop.filter(Boolean).length, 5);
+  me.gold = 10;
+  roll(me, g);
+  assert.equal(me.units.length, n);
+  assert.equal(me.gold, 8);
+});
+
+test('send to partner moves one bench unit they hold', () => {
+  const { g, me } = manualGame('send');
   const pt = partnerOf(g);
-  me.level = 1;
-  me.costOf.set('X', 3);
-  me.costOf.set('Y', 2);
-  pt.costOf.set('Y', 2);
-  me.copies = new Map([['X', 1], ['Y', 1]]);
-  pt.copies = new Map([['Y', 1]]);
-  assert.equal(spareFor(me, pt).name, 'Y');
-  assert.equal(sendSpare(me, pt), 'Y');
-  assert.equal(pt.copies.get('Y'), 2);
-  assert.equal(me.copies.has('Y'), false);
+  pt.costOf.set('Vi', 2);
+  pt.copies = new Map([['Vi', 1]]);
+  me.shop = shopOf('Vi', 'Lux'); buyShop(me, g, 0); buyShop(me, g, 1);
+  assert.equal(spareFor(me, pt).name, 'Vi');
+  assert.equal(sendSpare(me, pt), 'Vi');
+  assert.equal(pt.copies.get('Vi'), 2);
+  assert.deepEqual(me.units.map((u) => u.name), ['Lux']);
   assert.equal(sendSpare(me, pt), null);
 });
 
