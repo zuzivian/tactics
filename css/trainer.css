@@ -188,3 +188,26 @@
   .shopbtns .btn small { display: none; }
   .selbar { min-height: 0; }
 }
+
+/* ---------- phones: 44px tap targets, shop dock pinned under the board ---------- */
+@media (max-width: 560px) {
+  .bench { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .slot { aspect-ratio: auto; height: 48px; }
+  .scout { min-height: 44px; }
+  .synlist [tabindex] { display: inline-flex; align-items: center; min-height: 44px; }
+  .dock { position: sticky; bottom: 0; z-index: 5; gap: 4px; padding: 6px 0; background: var(--bg); box-shadow: 0 -8px 14px rgb(0 0 0 / 0.35); }
+  .hud { padding: 4px 8px; gap: 2px 10px; }
+  .hud .gold { font-size: 18px; }
+  .hud .muted { display: none; }
+  .shopbtns { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .shopbtns .btn { min-height: 44px; padding: 4px 6px; text-align: center; }
+  .shopbtns .btn small { display: none; }
+  .card-u, .card-u.empty { min-height: 0; }
+  .card-u .pic { min-height: 0; height: 40px; flex: none; }
+  .card-u .tchips { display: none; }
+  .hexboard { padding: 8px 0 18px; }
+  .hexrow { gap: 0; --cell: min(66px, calc((100cqw - 2px) / 7.55)); }
+  .minis .tok { width: 44px; height: 48px; }
+  .minis { gap: 4px; }
+  .linkish { min-height: 44px; display: inline-flex; align-items: center; }
+}

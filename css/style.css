@@ -316,3 +316,12 @@ img.k-champion { object-position: 85% 50%; } /* Data Dragon TFT champion art put
 .comps td { vertical-align: middle; }
 tr.thin td { opacity: 0.75; }
 @media (max-width: 760px) { .pair { grid-template-columns: 30px 1fr; } .pair > div:not(.rank) { grid-column: 2; } }
+
+/* ---------- phones: tap targets of at least 44px ---------- */
+@media (max-width: 760px) {
+  .seg button, .seg input { min-height: 44px; }
+  .habits .ev button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+  tr.game td { padding-top: 13px; padding-bottom: 13px; }
+  header.site nav a, header.site nav .soon { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; }
+  header.site .brand { display: inline-flex; align-items: center; min-height: 44px; }
+}
