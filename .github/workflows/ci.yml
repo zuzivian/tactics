@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: games.json is valid and has no Riot identifiers
+        run: |
+          node -e "const d=JSON.parse(require('fs').readFileSync('data/games.json'));if(!Array.isArray(d.games))process.exit(1)"
+          if grep -Eiq 'puuid|zuzivian|teddygom' data/games.json data/sample-games.json; then echo 'Riot identifiers in committed data'; exit 1; fi
+          if grep -Eiq 'zuzivian|teddygom' index.html; then echo 'Riot ID in page'; exit 1; fi
+      - name: no API keys committed
+        run: |
+          if git grep -nE 'RGAPI-[0-9a-f]{8}-[0-9a-f]{4}' -- . ':!scripts/lib/riot.mjs'; then exit 1; fi

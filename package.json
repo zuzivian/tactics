@@ -1,0 +1,12 @@
+{
+  "name": "tactics",
+  "private": true,
+  "type": "module",
+  "description": "Personal TFT post-game coach (static site + offline ingest).",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "ingest": "node scripts/ingest.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "engines": { "node": ">=20" }
+}

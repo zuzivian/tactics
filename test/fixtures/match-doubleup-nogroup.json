@@ -1,0 +1,389 @@
+{
+ "metadata": {
+  "data_version": "6",
+  "match_id": "NA1_1002",
+  "participants": [
+   "puuid-nat-fixture",
+   "puuid-allison-fixture",
+   "puuid-other-1",
+   "puuid-other-2",
+   "puuid-other-3",
+   "puuid-other-4",
+   "puuid-other-5",
+   "puuid-other-6"
+  ]
+ },
+ "info": {
+  "game_datetime": 1765100000000,
+  "game_length": 2100.4,
+  "game_version": "x",
+  "queue_id": 1160,
+  "tft_game_type": "pairs",
+  "tft_set_number": 13,
+  "tft_set_core_name": "TFTSet13",
+  "participants": [
+   {
+    "puuid": "puuid-nat-fixture",
+    "placement": 1,
+    "level": 7,
+    "gold_left": 14,
+    "last_round": 23,
+    "time_eliminated": 1500.2,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [
+     "TFT13_Augment_CyberneticImplants2",
+     "TFT_Augment_LegendaryRewards"
+    ],
+    "traits": [
+     {
+      "name": "TFT13_Sniper",
+      "num_units": 4,
+      "style": 3,
+      "tier_current": 2,
+      "tier_total": 3
+     },
+     {
+      "name": "TFT13_Rebel",
+      "num_units": 3,
+      "style": 2,
+      "tier_current": 1,
+      "tier_total": 3
+     },
+     {
+      "name": "TFT13_Squad",
+      "num_units": 1,
+      "style": 0,
+      "tier_current": 0,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Jinx",
+      "itemNames": [
+       "TFT_Item_InfinityEdge",
+       "TFT_Item_LastWhisper"
+      ],
+      "name": "",
+      "rarity": 4,
+      "tier": 2
+     },
+     {
+      "character_id": "TFT13_Vi",
+      "itemNames": [
+       "TFT_Item_GargoyleStoneplate",
+       "TFT_Item_WarmogsArmor"
+      ],
+      "name": "",
+      "rarity": 1,
+      "tier": 2
+     },
+     {
+      "character_id": "TFT13_Ziggs",
+      "itemNames": [
+       "TFT_Item_BFSword",
+       "TFT_Item_ChainVest"
+      ],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     },
+     {
+      "character_id": "TFT13_Caitlyn",
+      "itemNames": [],
+      "name": "",
+      "rarity": 2,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": false
+   },
+   {
+    "puuid": "puuid-allison-fixture",
+    "placement": 2,
+    "level": 8,
+    "gold_left": 2,
+    "last_round": 25,
+    "time_eliminated": 1640,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [
+     "TFT13_Augment_PortableForge"
+    ],
+    "traits": [
+     {
+      "name": "TFT13_Bruiser",
+      "num_units": 4,
+      "style": 2,
+      "tier_current": 2,
+      "tier_total": 3
+     },
+     {
+      "name": "TFT13_Rebel",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Jinx",
+      "itemNames": [],
+      "name": "",
+      "rarity": 4,
+      "tier": 1
+     },
+     {
+      "character_id": "TFT13_Vi",
+      "itemNames": [
+       "TFT_Item_Bloodthirster"
+      ],
+      "name": "",
+      "rarity": 1,
+      "tier": 2
+     },
+     {
+      "character_id": "TFT13_Sett",
+      "itemNames": [
+       "TFT_Item_TitansResolve"
+      ],
+      "name": "",
+      "rarity": 6,
+      "tier": 1
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": false
+   },
+   {
+    "puuid": "puuid-other-1",
+    "placement": 6,
+    "level": 8,
+    "gold_left": 0,
+    "last_round": 30,
+    "time_eliminated": 1740,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [],
+    "traits": [
+     {
+      "name": "TFT13_Squad",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Garen",
+      "itemNames": [],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": true
+   },
+   {
+    "puuid": "puuid-other-2",
+    "placement": 5,
+    "level": 8,
+    "gold_left": 0,
+    "last_round": 30,
+    "time_eliminated": 1680,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [],
+    "traits": [
+     {
+      "name": "TFT13_Squad",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Garen",
+      "itemNames": [],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": true
+   },
+   {
+    "puuid": "puuid-other-3",
+    "placement": 3,
+    "level": 8,
+    "gold_left": 0,
+    "last_round": 30,
+    "time_eliminated": 1620,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [],
+    "traits": [
+     {
+      "name": "TFT13_Squad",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Garen",
+      "itemNames": [],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": true
+   },
+   {
+    "puuid": "puuid-other-4",
+    "placement": 4,
+    "level": 8,
+    "gold_left": 0,
+    "last_round": 30,
+    "time_eliminated": 1560,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [],
+    "traits": [
+     {
+      "name": "TFT13_Squad",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Garen",
+      "itemNames": [],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": true
+   },
+   {
+    "puuid": "puuid-other-5",
+    "placement": 7,
+    "level": 8,
+    "gold_left": 0,
+    "last_round": 30,
+    "time_eliminated": 1380,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [],
+    "traits": [
+     {
+      "name": "TFT13_Squad",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Garen",
+      "itemNames": [],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": false
+   },
+   {
+    "puuid": "puuid-other-6",
+    "placement": 8,
+    "level": 8,
+    "gold_left": 0,
+    "last_round": 30,
+    "time_eliminated": 1320,
+    "total_damage_to_players": 50,
+    "players_eliminated": 0,
+    "augments": [],
+    "traits": [
+     {
+      "name": "TFT13_Squad",
+      "num_units": 2,
+      "style": 1,
+      "tier_current": 1,
+      "tier_total": 3
+     }
+    ],
+    "units": [
+     {
+      "character_id": "TFT13_Garen",
+      "itemNames": [],
+      "name": "",
+      "rarity": 0,
+      "tier": 2
+     }
+    ],
+    "companion": {
+     "content_ID": "x",
+     "item_ID": 1,
+     "skin_ID": 1,
+     "species": "PetTest"
+    },
+    "win": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,7 @@
+data/raw/
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+.vercel

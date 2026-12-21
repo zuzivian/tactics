@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duo debrief · Tactics</title>
+  <meta name="description" content="Post-game TFT debrief built from completed matches.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./">Tactics</a>
+      <nav aria-label="Sections">
+        <a href="./" aria-current="page">Debrief</a>
+        <span class="soon" title="Coming next">Game plan</span>
+        <span class="soon" title="Coming later">Trainer</span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Duo debrief</h1>
+    <p class="sub">Built only from completed games (Riot match history). Nothing here reads or reacts to a game in progress.</p>
+    <div id="banner"></div>
+
+    <div class="controls">
+      <div class="seg" id="view" role="group" aria-label="Which games"></div>
+      <span class="note" id="count"></span>
+    </div>
+
+    <section aria-labelledby="h-summary">
+      <h2 id="h-summary">Summary</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section aria-labelledby="h-habits">
+      <h2 id="h-habits">Your habits</h2>
+      <p class="note">Rules-based patterns with a minimum sample. Each one lists the games behind it; click to jump there.</p>
+      <ul class="habits" id="habits"></ul>
+    </section>
+
+    <section aria-labelledby="h-trend">
+      <h2 id="h-trend">Trend</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Placement over time</h3>
+          <div class="legend" id="trend-legend"></div>
+          <div class="chart" id="trend"></div>
+          <p class="note">Line is a 10-game rolling average; dots are single games. Lower is better.</p>
+        </div>
+        <div class="card">
+          <h3>Level against survival time</h3>
+          <div class="legend" id="scatter-legend"></div>
+          <div class="chart" id="scatter"></div>
+          <p class="note">Each dot is one player in one game: level at elimination against the round they went out. The step line is the standard curve (6 by stage 3, 7 by stage 4, 8 by stage 5).</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-outcomes">
+      <h2 id="h-outcomes">Choices against outcomes</h2>
+      <div class="controls">
+        <div class="seg" id="oc-player" role="group" aria-label="Player"></div>
+        <div class="seg" id="oc-kind" role="group" aria-label="Category"></div>
+      </div>
+      <div class="card scroll" id="outcomes"></div>
+      <p class="note">Average placement on the mode's scale (team 1–4 in Double Up, 1–8 solo), minimum 3 games. Legend augments are excluded. Small samples are noisy; treat as leads, not verdicts.</p>
+    </section>
+
+    <section aria-labelledby="h-games">
+      <h2 id="h-games">Games</h2>
+      <p class="note">Click a row for the full debrief. <span class="flag">!</span> marks a flag: below the level curve, 10+ gold unspent, items parked on cheap units, or contested units.</p>
+      <div class="card scroll" style="padding:0"><table id="games"></table></div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <p>Tactics isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, Teamfight Tactics, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+      <p>Post-game data only, from the official Riot API. No live-game data, overlays or automation. <span id="generated"></span></p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/debrief.js"></script>
+</body>
+</html>

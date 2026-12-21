@@ -1,0 +1,7 @@
+# Only the static site is deployed.
+scripts/
+test/
+data/raw/
+.github/
+package.json
+DEPLOY.md
