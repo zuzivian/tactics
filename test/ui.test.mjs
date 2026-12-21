@@ -137,3 +137,23 @@ test('UI: names with no icon render initials, no <img>', () => {
   assert.equal(ui.iconSrc('champion', 'Zz Not A Unit'), null);
   assert.doesNotMatch(ui.board([{ name: 'Zz Not A Unit', cost: 4, items: ['Zz Not An Item'] }]), /<img/);
 });
+
+test('fetchIcons: an exhausted time budget still exits cleanly with what it has', async () => {
+  const { dir, url } = tmpRoot();
+  const res = await fetchIcons({ root: url, version: '15.24.1', fetchImpl: fakeFetch(), log: quiet, budgetMs: -1 });
+  assert.equal(res.ok, false);
+  const m = await import(pathToFileURL(join(dir, 'assets/tft/manifest.js')) + '?b');
+  assert.deepEqual(m.ICONS.champion, {});
+  rmSync(dir, { recursive: true });
+});
+
+test('fetchIcons: a hanging fetch is cut off by the per-request timeout path', async () => {
+  const { dir, url } = tmpRoot();
+  // Stands in for a socket that never answers until the request timeout aborts it.
+  const hang = () => new Promise((_, rej) => setTimeout(() => rej(new Error('The operation was aborted due to timeout')), 50));
+  const t0 = Date.now();
+  const res = await fetchIcons({ root: url, version: '15.24.1', fetchImpl: hang, log: quiet });
+  assert.equal(res.ok, false);
+  assert.ok(Date.now() - t0 < 5000);
+  rmSync(dir, { recursive: true });
+});

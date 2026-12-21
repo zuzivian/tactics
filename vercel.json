@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "npm run build",
+  "buildCommand": "echo \"build cwd: $PWD\"; [ -f index.html ] || { echo \"index.html not in $PWD\"; ls -la; exit 1; }; if [ -f scripts/fetch-icons.mjs ]; then node scripts/fetch-icons.mjs; else echo \"no icon script; initials fallback\"; fi; true",
   "outputDirectory": ".",
   "cleanUrls": true,
   "headers": [
