@@ -371,3 +371,154 @@ test('partner habits and roster come from their data', () => {
   assert.ok(roster.every((u) => !/^DA |\d/.test(u.name)), 'clean names');
   assert.deepEqual(['DA Lillia19', 'DA 18 Ashe', 'DA Lux18 Base', 'Seraphine19 Indie', 'Jarvan IV', 'K Sante'].map(cleanName), ['Lillia', 'Ashe', 'Lux', 'Seraphine', 'Jarvan IV', 'K Sante']);
 });
+
+// ---- roster, traits and synergies (js/trainer-roster.js) ----
+
+import {
+  rosterFromDdragon, rosterFromCdragon, rosterFromGames as fallbackRoster, mergeRoster, indexRoster, traitCounts,
+  traitStatus, synergies, advancingTraits, goldBand,
+} from '../js/trainer-roster.js';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { fetchIcons, rosterSource } from '../scripts/fetch-icons.mjs';
+
+const FIX = {
+  set: 19,
+  source: 'test',
+  champions: [
+    { name: 'Ann', cost: 1, traits: ['Arc', 'Guard'] },
+    { name: 'Bo', cost: 1, traits: ['Arc'] },
+    { name: 'Cy', cost: 2, traits: ['Guard'] },
+    { name: 'Di', cost: 3, traits: ['Arc', 'Sharp'] },
+    { name: 'Ed', cost: 4, traits: ['Sharp'] },
+  ],
+  traits: [
+    { name: 'Arc', desc: 'Spell power', breakpoints: [{ min: 2, style: 1 }, { min: 4, style: 3 }] },
+    { name: 'Guard', breakpoints: [{ min: 2 }, { min: 4 }, { min: 6 }] },
+    { name: 'Sharp', breakpoints: [{ min: 2 }] },
+  ],
+};
+const IDX = indexRoster(FIX);
+
+test('trait counting: unique champions only, whatever their star or copies', () => {
+  const c = traitCounts(['Ann', 'Ann', 'Bo', 'Cy'], IDX);
+  assert.deepEqual(Object.fromEntries(c), { Arc: 2, Guard: 2 });
+  assert.equal(traitCounts(['Unknown'], IDX).size, 0);
+});
+
+test('trait breakpoints: tier, style, next breakpoint', () => {
+  assert.deepEqual(
+    [1, 2, 3, 4, 5].map((n) => { const s = traitStatus('Arc', n, IDX); return [s.tier, s.style, s.next, s.active]; }),
+    [[0, 0, 2, false], [1, 1, 4, true], [1, 1, 4, true], [2, 3, null, true], [2, 3, null, true]],
+  );
+  const g = traitStatus('Guard', 6, IDX);
+  assert.deepEqual([g.tier, g.tiers, g.next], [3, 3, null]);
+  assert.ok(g.style >= 1 && g.style <= 4);
+  assert.deepEqual([traitStatus('Nope', 3, IDX).tier, traitStatus('Nope', 3, IDX).next], [0, null]);
+});
+
+test('synergies: active first, then style and count', () => {
+  const s = synergies(['Ann', 'Bo', 'Di', 'Cy'], IDX);
+  assert.deepEqual(s.map((t) => [t.name, t.count, t.active]), [['Arc', 3, true], ['Guard', 2, true], ['Sharp', 1, false]]);
+});
+
+test('shop highlight: traits that would advance yours, not for a champion you already field', () => {
+  assert.deepEqual(advancingTraits('Di', ['Ann'], IDX), ['Arc']);
+  assert.deepEqual(advancingTraits('Ed', ['Ann'], IDX), []);
+  assert.deepEqual(advancingTraits('Ann', ['Ann', 'Bo'], IDX), []);
+});
+
+test('gold bands for scouting', () => {
+  assert.deepEqual([0, 9, 10, 29, 30, 49, 50, 90].map(goldBand), ['0–9', '0–9', '10–29', '10–29', '30–49', '30–49', '50+', '50+']);
+});
+
+test('Data Dragon roster: newest set, costs; traits and abilities when present', () => {
+  const champ = { data: {
+    a: { id: 'TFT18_Old', name: 'Old', tier: 2, image: {} },
+    b: { id: 'TFT19_Ann', name: 'Ann', tier: 1, traits: ['TFT19_Arc'], ability: { name: 'Zap', desc: 'Deals <magicDamage>@Dmg@</magicDamage> damage.' }, image: {} },
+    c: { id: 'TFT19_Bo', name: 'Bo', tier: 3, image: {} },
+    d: { id: 'TFT19_Dummy', name: 'Target Dummy', tier: 0, image: {} },
+  } };
+  const trait = { data: { x: { id: 'TFT19_Arc', name: 'Arc', desc: 'Spell <b>power</b>', effects: [{ minUnits: 4, style: 3 }, { minUnits: 2, style: 1 }] }, y: { id: 'TFT18_Gone', name: 'Gone' } } };
+  const r = rosterFromDdragon(champ, trait);
+  assert.equal(r.set, 19);
+  assert.deepEqual(r.champions.map((c) => [c.name, c.cost, c.traits]), [['Ann', 1, ['Arc']], ['Bo', 3, []]]);
+  assert.deepEqual(r.champions[0].ability, { name: 'Zap', desc: 'Deals ? damage.' });
+  assert.deepEqual(r.traits.map((t) => [t.name, t.desc, t.breakpoints.map((b) => b.min)]), [['Arc', 'Spell power', [2, 4]]]);
+  assert.equal(rosterFromDdragon({ data: {} }, {}), null);
+});
+
+test('CommunityDragon roster: newest set with traits, abilities and breakpoints', () => {
+  const json = { setData: [
+    { number: 18, champions: [{ name: 'Old', cost: 1, traits: ['X'] }], traits: [] },
+    { number: 19, champions: [{ name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Hit @Dmg@.' } }, { name: 'Golem', cost: 8, traits: [] }],
+      traits: [{ name: 'Arc', desc: 'Power', effects: [{ minUnits: 2, maxUnits: 3, style: 1 }, { minUnits: 4, maxUnits: 25000, style: 3 }] }] },
+  ] };
+  const r = rosterFromCdragon(json);
+  assert.equal(r.set, 19);
+  assert.deepEqual(r.champions, [{ name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Hit ?.' } }]);
+  assert.deepEqual(r.traits[0].breakpoints.map((b) => [b.min, b.style]), [[2, 1], [4, 3]]);
+  assert.equal(rosterFromCdragon({}), null);
+});
+
+test('fallback roster: committed file matches the generator and covers every cost', () => {
+  const committed = JSON.parse(readFileSync(new URL('../data/trainer-roster.json', import.meta.url)));
+  assert.deepEqual(committed, JSON.parse(JSON.stringify(fallbackRoster(games))));
+  for (let c = 1; c <= 5; c++) assert.ok(committed.champions.filter((u) => u.cost === c).length >= 4, `cost ${c}`);
+  assert.ok(committed.champions.some((u) => u.traits.length));
+  assert.ok(committed.traits.every((t) => t.breakpoints.every((b, i, a) => i === 0 || b.min > a[i - 1].min)));
+  assert.equal(fallbackRoster([]), null);
+});
+
+test('fallback roster inference: traits that travel with a unit, unique traits, breakpoints', () => {
+  const board = (units, traits) => ({ units: units.map(([name, cost]) => ({ name, cost })), traits });
+  const gamesFix = [1, 2, 3].map((i) => ({ set: 20, mode: 'doubleup', players: {
+    a: board([['Ann', 1], ['Bo', 2]], [{ name: 'Arc', units: 2, tier: 1 }, { name: 'Ann (unique)', units: 1, tier: 1 }]),
+    b: board([['Cy', 3], ['Bo', 2]], [{ name: 'Guard', units: 2 + (i % 2) * 2, tier: 1 + (i % 2) }]),
+  } }));
+  const r = fallbackRoster(gamesFix);
+  assert.equal(r.set, 20);
+  const ann = r.champions.find((c) => c.name === 'Ann');
+  assert.ok(ann.traits.includes('Ann (unique)'));
+  assert.ok(ann.traits.includes('Arc'));
+  assert.ok(!r.champions.find((c) => c.name === 'Bo').traits.includes('Ann (unique)'));
+  assert.deepEqual(r.traits.find((t) => t.name === 'Guard').breakpoints.map((b) => b.min), [2, 4]);
+});
+
+test('merge: live roster keeps its data, missing traits come from the fallback', () => {
+  const live = { set: 19, source: 'Data Dragon', champions: [{ name: 'Ann', cost: 1, traits: [] }, { name: 'Zed', cost: 5, traits: ['Ninja'] }], traits: [{ name: 'Ninja', breakpoints: [{ min: 1 }] }] };
+  const m = mergeRoster(live, FIX);
+  assert.deepEqual(m.champions.map((c) => [c.name, c.traits]), [['Ann', ['Arc', 'Guard']], ['Zed', ['Ninja']]]);
+  assert.ok(m.traits.some((t) => t.name === 'Arc') && m.traits.some((t) => t.name === 'Ninja'));
+  assert.match(m.source, /inferred/);
+  assert.equal(mergeRoster(null, FIX), FIX);
+  assert.equal(mergeRoster(live, null), live);
+});
+
+test('build writes assets/tft/roster.js (or a null roster on failure)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tactics-roster-'));
+  mkdirSync(join(dir, 'data'));
+  writeFileSync(join(dir, 'data', 'sample-games.json'), JSON.stringify({ games: [] }));
+  const DD = {
+    'tft-champion': { data: { a: { id: 'TFT19_Ann', name: 'Ann', tier: 1, traits: ['Arc'], image: { full: 'a.png', group: 'tft-champion' } } } },
+    'tft-trait': { data: { t: { id: 'TFT19_Arc', name: 'Arc', effects: [{ minUnits: 2 }], image: { full: 't.png', group: 'tft-trait' } } } },
+    'tft-item': { data: {} },
+    'tft-augments': { data: {} },
+  };
+  const f = async (url) => {
+    if (url.endsWith('/api/versions.json')) return { ok: true, json: async () => ['19.1.1'] };
+    const m = url.match(/data\/en_US\/(.+)\.json$/);
+    if (m) return { ok: true, json: async () => DD[m[1]] };
+    return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+  };
+  const res = await fetchIcons({ root: pathToFileURL(`${dir}/`), fetchImpl: f, log: () => {} });
+  assert.equal(res.ok, true);
+  const mod = await import(pathToFileURL(join(dir, 'assets/tft/roster.js')));
+  assert.deepEqual(mod.ROSTER.champions, [{ name: 'Ann', cost: 1, traits: ['Arc'] }]);
+  const icons = await import(pathToFileURL(join(dir, 'assets/tft/manifest.js')));
+  assert.ok(icons.ICONS.champion.ann, 'roster champions get icons too');
+  assert.match(rosterSource(null, null), /ROSTER = null/);
+  rmSync(dir, { recursive: true });
+});

@@ -45,9 +45,14 @@
           <h3>Last combat</h3>
           <div id="banner"></div>
         </section>
+        <section class="panel" aria-label="Synergies">
+          <h3 id="syn-h">Your synergies</h3>
+          <div id="syn"></div>
+        </section>
       </div>
 
-      <section class="table" aria-label="Your board">
+      <section class="table" id="table" aria-label="Board">
+        <div class="scoutbar" id="scoutbar" hidden aria-live="polite"></div>
         <div class="hexboard" id="hexboard" role="grid" aria-label="Board (4 by 7). Position is cosmetic."></div>
         <div class="bench" id="bench" role="group" aria-label="Bench (9 slots)"></div>
         <div class="selbar" id="selbar" aria-live="polite"></div>
@@ -79,13 +84,16 @@
     </div>
 
     <section id="debrief" hidden aria-live="polite"></section>
+    <div class="hovertip" id="tip" role="tooltip" hidden></div>
 
     <h2>How to play</h2>
     <ul class="note">
       <li>Click a shop card (or press 1 to 5) to buy it onto the bench. Three copies star up automatically: 3 make a 2-star, and 3 two-stars make a 3-star.</li>
       <li>Click a unit, then a board hex or bench slot, to move it, or drag it. You can field as many units as your level. Empty board slots are filled from the bench before each fight. Where a unit stands is cosmetic: strength comes from the units, their stars and your level.</li>
       <li>To sell, select a unit and press Sell (or X), or drag it onto the shop.</li>
-      <li>Keys: D reroll, F buy XP, 1 to 5 buy, S send to partner, X sell, Esc deselect, E or Enter end round.</li>
+      <li>Click any player on the lobby ladder to scout their board, bench, level, gold band, streak and synergies (read-only); B or Esc returns to your board.</li>
+      <li>Hover, focus or long-press a champion or trait for details. Shop cards show each champion's traits, and a highlighted trait would advance one you already have.</li>
+      <li>Keys: D reroll, F buy XP, 1 to 5 buy, S send to partner, X sell, B back from scouting, Esc deselect, E or Enter end round.</li>
     </ul>
     <h2>How it's simulated</h2>
     <ul class="note">
