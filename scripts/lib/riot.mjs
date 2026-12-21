@@ -55,7 +55,21 @@ export class RiotClient {
   async get(path, { retries = 4 } = {}) {
     for (let attempt = 0; ; attempt++) {
       await this.limiter.take();
-      const res = await this.fetch(this.base + path, { headers: { 'X-Riot-Token': this.key, Accept: 'application/json' } });
+      let res;
+      try {
+        res = await this.fetch(this.base + path, {
+          headers: { 'X-Riot-Token': this.key, Accept: 'application/json' },
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch (e) {
+        // network error or timeout: retry with backoff
+        if (attempt < retries) {
+          this.log(`network error on ${path} (${e.cause?.code || e.name}); retrying`);
+          await this.limiter.sleep(1000 * 2 ** attempt);
+          continue;
+        }
+        throw e;
+      }
       if (res.ok) return res.json();
       if (res.status === 429 && attempt < retries) {
         const ra = Number(res.headers?.get?.('retry-after')) || 10;

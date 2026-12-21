@@ -45,3 +45,14 @@ test('client surfaces 401/403 with status', async () => {
   const client = new RiotClient({ fetchImpl: async () => ({ ok: false, status: 403 }), limiter: new RateLimiter([{ limit: 99, windowMs: 1 }], fakeClock()) });
   await assert.rejects(client.match('x'), (e) => e.status === 403);
 });
+
+test('client retries network errors then succeeds', async () => {
+  let n = 0;
+  const fetchImpl = async () => {
+    if (n++ === 0) throw new TypeError('fetch failed');
+    return { ok: true, status: 200, json: async () => ({ ok: 1 }) };
+  };
+  const client = new RiotClient({ fetchImpl, limiter: new RateLimiter([{ limit: 99, windowMs: 1 }], fakeClock()) });
+  assert.deepEqual(await client.match('x'), { ok: 1 });
+  assert.equal(n, 2);
+});

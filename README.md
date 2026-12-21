@@ -30,6 +30,38 @@ Hextech navy/teal with gold accents (`css/style.css`). Unit cost colours (1 gray
 
 Icons come from Riot's Data Dragon at deploy time: Vercel's build (`npm run build`) pins the newest version from `versions.json` (or `DDRAGON_VERSION`), downloads only the champion, item, trait and augment icons named in the data into `assets/tft/`, and records the version in `assets/tft/manifest.js`. Nothing from Data Dragon is committed. If the fetch fails the build still succeeds and every icon falls back to a coloured hex with initials, which is also what local dev shows unless you run `npm run icons`.
 
+## Data schema
+
+`data/games.json` (written by `scripts/ingest.mjs`, committed). Derived summaries only: no puuids, Riot IDs or raw match JSON.
+
+```
+{
+  generatedAt: ISO string,
+  players: { nat: { label }, allison: { label } },
+  games: [ Game ]               // newest first
+}
+Game {
+  id: "NA1_123..." | "lolchess:<key>",
+  source: "riot" | "lolchess",
+  datetime: ms epoch | null, lengthSec, set, queueId,
+  mode: "doubleup" | "ranked" | "normal" | "hyperroll" | "revival" | "other",
+  together: bool,               // both tracked players on the same Double Up team
+  pairing: "partner_group_id" | "placement" | null,
+  teamPlacement: 1-4 | null,    // only when together
+  players: { [slug]: Player }   // only tracked players who were in the game
+}
+Player {
+  placement: 1-8, teamPlacement: 1-4 (Double Up only),
+  level, goldLeft, lastRound, stage: "5-3", timeEliminated (s), damage,
+  augments: [{ name, legend?: true }],      // empty for sets where Riot omits augments
+  traits:   [{ name, units, tier, tierTotal, style }],   // active traits only
+  units:    [{ name, star, cost: 1-5, items: [names], components: n }],
+  partnerGroup
+}
+```
+
+Names are display names (`TFT13_Jinx` → `Jinx`, `TFT_Item_InfinityEdge` → `Infinity Edge`). lolchess rows leave goldLeft/lastRound/stage/timeEliminated/damage null. "Revival" games carry the revived set's number (e.g. 4, 7, 10).
+
 ## Policy guardrails
 
 Post-game data from the official API only. No live-client data, memory reading, overlays or automation; nothing adapts to a game in progress or tracks opponents. No stats are shown for Legend augments. The Riot API key never enters git, the site or the browser.

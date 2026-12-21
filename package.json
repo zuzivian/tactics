@@ -5,7 +5,7 @@
   "description": "Personal TFT post-game coach (static site + offline ingest).",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "ingest": "node scripts/ingest.mjs",
+    "ingest": "NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA scripts/ingest.mjs",
     "icons": "node scripts/fetch-icons.mjs --strict",
     "build": "node scripts/fetch-icons.mjs",
     "serve": "python3 -m http.server 8080"

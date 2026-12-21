@@ -31,4 +31,4 @@ npm run ingest -- --lolchess history.md   # also merge a manual lolchess.gg tabl
 git add data/games.json && git commit -m "Refresh games" && git push
 ```
 
-In the cloud session the key is a network secret on the environment (header `X-Riot-Token` for `americas.api.riotgames.com`), so `RIOT_API_KEY` can be left unset. Development keys expire every 24 hours; a 401/403 means get a fresh one at developer.riotgames.com.
+In the cloud session the key is a network secret on the environment (header `X-Riot-Token` for `americas.api.riotgames.com`), so `RIOT_API_KEY` can be left unset. The npm script sets `NODE_USE_ENV_PROXY=1` so Node's fetch goes through the session proxy (Node 22.21+). Development keys expire every 24 hours; a 401/403 means get a fresh one at developer.riotgames.com.
