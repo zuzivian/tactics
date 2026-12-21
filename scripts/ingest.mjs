@@ -3,7 +3,6 @@
 //
 //   node scripts/ingest.mjs                 # fetch from Riot (cached) + rebuild data/games.json
 //   node scripts/ingest.mjs --offline       # rebuild from data/raw only, no network
-//   node scripts/ingest.mjs --lolchess FILE # also merge a manual lolchess table (see scripts/lib/lolchess.mjs)
 //
 // Raw API JSON is cached in data/raw/ (gitignored). Only the derived summaries
 // for the tracked players are written to data/games.json.
@@ -14,15 +13,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RiotClient } from './lib/riot.mjs';
 import { normalizeRiotMatch, mergeGames } from './lib/normalize.mjs';
-import { parseLolchessMarkdown } from './lib/lolchess.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RAW = join(ROOT, 'data', 'raw');
 const MATCHES = join(RAW, 'matches');
 const args = process.argv.slice(2);
 const offline = args.includes('--offline');
-const lolIdx = args.indexOf('--lolchess');
-const lolchessFile = lolIdx >= 0 ? args[lolIdx + 1] : null;
 
 const log = (...a) => console.error(...a);
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
@@ -76,12 +72,7 @@ async function main() {
     if (g) games.push(g);
   }
 
-  let merged = mergeGames(games, []);
-  if (lolchessFile) {
-    const manual = parseLolchessMarkdown(await readFile(lolchessFile, 'utf8'), cfg.players);
-    merged = mergeGames(merged, manual);
-    log(`merged ${manual.length} lolchess rows`);
-  }
+  const merged = mergeGames(games, []);
 
   const out = {
     generatedAt: new Date().toISOString(),

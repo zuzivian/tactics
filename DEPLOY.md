@@ -27,7 +27,6 @@ Ingest runs off-site (a Claude Code cloud session or any machine with Node 20+),
 ```sh
 RIOT_API_KEY=RGAPI-... npm run ingest     # fetch new matches (cached in data/raw/, gitignored)
 npm run ingest -- --offline               # rebuild data/games.json from the cache only
-npm run ingest -- --lolchess history.md   # also merge a manual lolchess.gg table
 git add data/games.json && git commit -m "Refresh games" && git push
 ```
 
