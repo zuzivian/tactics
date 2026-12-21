@@ -307,6 +307,16 @@ export function autoField(p) {
   }
 }
 
+// Who would fight right now: board units plus the bench units autoField would
+// add before the fight (strongest first, up to level). Doesn't change p.
+export function fightLineup(p) {
+  if (!p.manual) return boardUnits(p).board.map((u) => ({ ...u, auto: false }));
+  const board = unitsAt(p, 'board').map((u) => ({ ...u, auto: false }));
+  const open = Math.max(0, p.level - board.length);
+  const bench = unitsAt(p, 'bench').sort((a, b) => unitPower(b.cost, b.star) - unitPower(a.cost, a.star)).slice(0, open).map((u) => ({ ...u, auto: true }));
+  return [...board, ...bench];
+}
+
 function trimBench(p, pool) {
   if (p.manual) return;
   // Keep at most level + BENCH distinct champions: sell the weakest singles.

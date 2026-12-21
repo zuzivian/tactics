@@ -56,17 +56,18 @@
         <div class="hexboard" id="hexboard" role="grid" aria-label="Board (4 by 7). Position is cosmetic."></div>
         <div class="bench" id="bench" role="group" aria-label="Bench (9 slots)"></div>
         <div class="selbar" id="selbar" aria-live="polite"></div>
-        <div class="hud" id="hud" aria-live="polite"></div>
-        <div class="shopbar">
-          <div class="shopbtns">
-            <button type="button" class="btn" id="roll">Reroll <small>2 gold · D</small></button>
-            <button type="button" class="btn" id="xp">Buy XP <small>4 gold · F</small></button>
+        <p class="note" id="did" aria-live="polite"></p>
+        <!-- The dock (gold/level, shop, actions) sticks to the bottom of the window on wider screens. -->
+        <div class="dock" id="dock">
+          <div class="hud" id="hud" aria-live="polite"></div>
+          <div class="shopbar">
+            <div class="shopbtns">
+              <button type="button" class="btn" id="roll">Reroll <small>2 gold · D</small></button>
+              <button type="button" class="btn" id="xp">Buy XP <small>4 gold · F</small></button>
+              <button type="button" class="btn primary" id="end">End round <small>E or Enter</small></button>
+            </div>
+            <div class="shop" id="shop" role="group" aria-label="Shop: press 1 to 5 to buy"></div>
           </div>
-          <div class="shop" id="shop" role="group" aria-label="Shop: press 1 to 5 to buy"></div>
-        </div>
-        <div class="roundbar">
-          <p class="note" id="did" aria-live="polite"></p>
-          <button type="button" class="btn primary" id="end">End round <small>fight · E or Enter</small></button>
         </div>
       </section>
 

@@ -58,13 +58,32 @@ export function rosterFromDdragon(champJson, traitJson, { set = TFT_SET } = {}) 
   return dedupe({ set, source: 'Data Dragon', champions, traits });
 }
 
-// Fill @Var@ / @Var*100@ placeholders from a variables object; unknown -> "?".
+// Fill @Var@ / @Var*100@ placeholders from a variables object. Values may be
+// numbers or per-star arrays ([0, 1-star, 2-star, 3-star, ...] in
+// CommunityDragon), shown as "1/2/3". Computed names CommunityDragon doesn't
+// ship (ModifiedDamage, TotalHeal...) fall back to the base variable (Damage,
+// Heal). Anything still unknown becomes "?".
+const round2 = (n) => String(Math.round(n * 100) / 100);
+function lookup(vars, k) {
+  const keys = Object.keys(vars);
+  const find = (name) => vars[name] ?? vars[keys.find((x) => x.toLowerCase() === name.toLowerCase())];
+  let v = find(k);
+  if (v == null) {
+    const base = k.replace(/^(Modified|Total|Scaled|Calculated|Final|Bonus)/i, '');
+    if (base && base !== k) v = find(base) ?? find(`Base${base}`);
+  }
+  return v;
+}
 function fill(text, vars = {}) {
   return String(text ?? '').replace(/@([A-Za-z0-9_]+)(\*100)?@/g, (_, k, pct) => {
-    const v = vars[k] ?? vars[Object.keys(vars).find((x) => x.toLowerCase() === k.toLowerCase())];
-    if (typeof v !== 'number') return '?';
-    const n = pct ? v * 100 : v;
-    return String(Math.round(n * 100) / 100);
+    const v = lookup(vars, k);
+    const fmt = (n) => (typeof n === 'number' && Number.isFinite(n) ? round2(pct ? n * 100 : n) : null);
+    if (Array.isArray(v)) {
+      const stars = (v.length >= 4 ? v.slice(1, 4) : v).map(fmt);
+      if (stars.some((x) => x == null)) return '?';
+      return new Set(stars).size === 1 ? stars[0] : stars.join('/');
+    }
+    return fmt(v) ?? '?';
   });
 }
 
@@ -85,6 +104,14 @@ function traitText(desc, effects) {
 }
 
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+
+// Ability with whatever CommunityDragon has: a name, a description, or both.
+function abilityOf(a) {
+  if (!a || (!a.name && !a.desc)) return {};
+  const vars = Object.fromEntries((Array.isArray(a.variables) ? a.variables : []).filter((v) => v?.name).map((v) => [v.name, v.value]));
+  const desc = clean(fill(a.desc, vars));
+  return { ability: { name: clean(a.name) || 'Ability', desc } };
+}
 
 /**
  * CommunityDragon cdragon/tft/en_us.json -> roster for the current set: the
@@ -110,7 +137,7 @@ export function rosterFromCdragon(json, { set = TFT_SET } = {}) {
     name: clean(c.name),
     cost: c.cost,
     traits: c.traits.map((t) => clean(typeof t === 'string' ? t : t?.name)).filter(Boolean),
-    ...(c.ability?.name ? { ability: { name: clean(c.ability.name), desc: clean(fill(c.ability.desc, Object.fromEntries((c.ability.variables || []).filter((v) => v?.name).map((v) => [v.name, Array.isArray(v.value) ? v.value[Math.min(2, v.value.length - 1)] : v.value])))) } } : {}),
+    ...abilityOf(c.ability),
   }));
   const traits = (Array.isArray(latest.traits) ? latest.traits : []).filter((t) => t?.name).map((t) => {
     const effects = (Array.isArray(t.effects) ? t.effects : []).filter((e) => isNum(e?.minUnits) && e.minUnits > 0 && e.minUnits < 25).sort((a, b) => a.minUnits - b.minUnits);

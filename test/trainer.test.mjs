@@ -477,7 +477,7 @@ test('CommunityDragon roster: current set, abilities, trait rows per breakpoint,
   assert.equal(r.set, 19);
   assert.equal(r.champions.length, 6, 'only real champions of the TFTSet19 entry');
   assert.ok(!r.champions.some((c) => c.name.startsWith('Evt')));
-  assert.deepEqual(r.champions[0], { name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Deal 150 and gain 20% shield, ?.' } });
+  assert.deepEqual(r.champions[0], { name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Deal 100/150/225 and gain 20% shield, ?.' } });
   const arc = r.traits.find((t) => t.name === 'Arc');
   assert.equal(arc.desc, 'Arcanists gain power.');
   assert.deepEqual(arc.breakpoints, [{ min: 2, max: 3, style: 1, desc: '(2) 20 Ability Power' }, { min: 4, max: null, style: 3, desc: '(4) 50 Ability Power' }]);
@@ -705,4 +705,35 @@ test('PvP wins pay +1 gold on top of income', () => {
     if (winners.has(p.id)) assert.equal(p.gold, golds[i] + 1, p.id);
   }
   assert.ok(winners.size > 0);
+});
+
+test('ability text: computed CommunityDragon names fall back to base variables; nameless abilities kept', () => {
+  const champ = (name, ability) => ({ name, cost: 1, traits: ['Arc'], ability });
+  const others = [2, 3, 4, 5, 1].map((c, i) => ({ name: `X${i}`, cost: c, traits: ['Arc'] }));
+  const json = { setData: [{ number: 19, mutator: 'TFTSet19', champions: [
+    champ('Mod', { name: 'Smash', desc: 'Deals @ModifiedDamage@ (@TotalHeal@ heal) to @NumTargets@ foes; @TFTUnitProperty.item:Odd@.', variables: [{ name: 'Damage', value: [0, 200, 300, 500, 0] }, { name: 'BaseHeal', value: 40 }, { name: 'NumTargets', value: [3, 3, 3, 3] }] }),
+    champ('Noname', { name: '', desc: 'Passive: gain @Armor@ armor.', variables: [{ name: 'Armor', value: 25 }] }),
+    champ('Empty', { name: '', desc: '' }),
+    ...others,
+  ], traits: [] }] };
+  const r = rosterFromCdragon(json);
+  const by = Object.fromEntries(r.champions.map((c) => [c.name, c]));
+  assert.equal(by.Mod.ability.desc, 'Deals 200/300/500 (40 heal) to 3 foes; ?.');
+  assert.deepEqual(by.Noname.ability, { name: 'Ability', desc: 'Passive: gain 25 armor.' });
+  assert.equal(by.Empty.ability, undefined);
+});
+
+test('synergy lineup counts bench units that will auto-fill open slots', async () => {
+  const { fightLineup } = await import('../js/trainer-sim.js');
+  const g = newGame({ seed: 'lineup' });
+  const me = you(g);
+  me.level = 3;
+  me.gold = 100;
+  me.units = [];
+  me.shop = [{ name: 'Jinx', cost: 4 }, { name: 'Annie', cost: 1 }, { name: 'Lux', cost: 3 }, { name: 'Vi', cost: 2 }, null];
+  for (let i = 0; i < 4; i++) buyShop(me, g, i);
+  moveUnit(me, me.units.find((u) => u.name === 'Annie').id, { t: 'board', r: 3, c: 0 });
+  const l = fightLineup(me);
+  assert.deepEqual(l.map((u) => [u.name, u.auto]), [['Annie', false], ['Jinx', true], ['Lux', true]]);
+  assert.equal(me.units.filter((u) => u.loc.t === 'board').length, 1, 'preview does not move units');
 });
