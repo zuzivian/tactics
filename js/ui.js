@@ -33,7 +33,7 @@ const hueOf = (name) => { let h = 0; for (const c of slug(name)) h = (h * 31 + c
 function art(kind, name) {
   const src = iconSrc(kind, name);
   return src
-    ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" data-fb="${esc(initials(name))}">`
+    ? `<img class="k-${kind}" src="${esc(src)}" alt="" loading="lazy" decoding="async" data-fb="${esc(initials(name))}">`
     : `<span class="fb" aria-hidden="true">${esc(initials(name))}</span>`;
 }
 

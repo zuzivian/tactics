@@ -214,6 +214,7 @@ td.detail { white-space: normal; background: #0d1a2c; padding: 10px 8px 14px; }
 .hex { position: relative; display: inline-block; clip-path: var(--hex); flex: none; }
 .hex-in { position: absolute; inset: 2px; clip-path: var(--hex); background: #0b1626; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .hex-in img, .ti img { width: 100%; height: 100%; object-fit: cover; display: block; }
+img.k-champion { object-position: 85% 50%; } /* Data Dragon TFT champion art puts the unit on the right */
 .fb { font-weight: 800; font-size: 12px; letter-spacing: 0.02em; color: #ffffff; text-shadow: 0 1px 1px rgb(0 0 0 / 0.6); }
 
 /* units */
