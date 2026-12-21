@@ -1,6 +1,9 @@
 /* Trainer layout: an autobattler-style table in the site's own Hextech theme.
    Uses only tokens from style.css; no game UI art. */
 
+/* The hidden attribute must win over the display values below. */
+.arena[hidden], .scoutbar[hidden], .hovertip[hidden] { display: none; }
+
 .arena { display: grid; grid-template-columns: 210px minmax(0, 1fr) 250px; gap: 12px; align-items: start; margin-top: 12px; }
 .arena > * { min-width: 0; }
 .panel { background: linear-gradient(180deg, var(--surface), #0f1f33); border: 1px solid var(--border); border-radius: 6px; padding: 10px; box-shadow: inset 0 1px 0 rgb(200 170 110 / 0.18); }
@@ -123,3 +126,41 @@
   .bench { gap: 2px; }
   .xpbar { width: 90px; }
 }
+
+/* scouting */
+.scoutbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--gold-lo); border-radius: 6px; background: var(--info-bg); font-size: 13px; }
+.scoutbar .btn { min-height: 36px; padding: 6px 10px; }
+.table.scouting .hexboard { box-shadow: inset 0 0 0 2px var(--gold-lo); }
+.table.scouting .cell { cursor: default; }
+.team .who { display: grid; gap: 2px; }
+.scout { font: inherit; font-size: 11px; text-align: left; color: var(--text-2); background: none; border: 1px solid transparent; border-radius: 4px; padding: 3px 4px; cursor: pointer; min-height: 28px; }
+.scout:hover { border-color: var(--border-2); color: var(--text); }
+.scout.on { border-color: var(--gold-lo); color: var(--gold-hi); }
+.linkish { font: inherit; font-size: 12px; background: none; border: 0; padding: 4px 0; color: var(--accent); text-decoration: underline; cursor: pointer; display: block; margin-bottom: 6px; }
+
+/* synergies */
+.synlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.synlist li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.synlist li.off { opacity: 0.6; }
+.synlist [tabindex] { border-radius: 4px; }
+.synlist .prog { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.synlist li.on .prog { color: var(--gold-hi); font-weight: 700; }
+
+/* traits on shop cards */
+.tchips { display: flex; flex-direction: column; gap: 1px; padding: 3px 5px 0; background: #0b1626; }
+.tchip { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
+.tchip .tr-hex { width: 13px; height: 12px; }
+.tchip span { overflow: hidden; text-overflow: ellipsis; }
+.tchip.up { color: var(--gold-hi); font-weight: 700; }
+.tchip.up::after { content: "▲"; font-size: 8px; margin-left: auto; }
+.card-u.adv { box-shadow: 0 0 0 1px var(--gold-lo) inset; }
+
+/* tooltip */
+.hovertip { position: absolute; z-index: 20; max-width: 300px; padding: 8px 10px; border-radius: 6px; background: #0c1a2c; border: 1px solid var(--gold-lo); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); pointer-events: none; }
+.hovertip > div { margin-top: 4px; }
+.tt-traits { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.tt-traits span { display: inline-flex; align-items: center; gap: 4px; }
+.tt-traits .tr-hex { width: 14px; height: 13px; }
+.tt-bps { margin: 4px 0 0; padding-left: 18px; color: var(--text-3); }
+.tt-bps li.hit { color: var(--gold-hi); }
+@media (max-width: 560px) { .tchip span { display: none; } .tchip { justify-content: center; } }

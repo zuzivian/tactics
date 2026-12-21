@@ -1,0 +1,915 @@
+{
+ "set": 19,
+ "source": "inferred from your games",
+ "champions": [
+  {
+   "name": "Elise",
+   "cost": 1,
+   "traits": [
+    "Ionic Spark",
+    "Hitmaker"
+   ]
+  },
+  {
+   "name": "Gnar",
+   "cost": 1,
+   "traits": [
+    "Pentakill",
+    "Trickshot"
+   ]
+  },
+  {
+   "name": "Kayn",
+   "cost": 1,
+   "traits": []
+  },
+  {
+   "name": "Kennen",
+   "cost": 1,
+   "traits": [
+    "Bodyguard",
+    "Heartsteel",
+    "KDA"
+   ]
+  },
+  {
+   "name": "Lillia",
+   "cost": 1,
+   "traits": [
+    "Bodyguard",
+    "Heartsteel",
+    "KDA"
+   ]
+  },
+  {
+   "name": "Olaf",
+   "cost": 1,
+   "traits": [
+    "Juggernaut",
+    "Trickshot"
+   ]
+  },
+  {
+   "name": "Taric",
+   "cost": 1,
+   "traits": [
+    "Ocean Song",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Zoe",
+   "cost": 1,
+   "traits": []
+  },
+  {
+   "name": "Annie",
+   "cost": 2,
+   "traits": [
+    "Ionic Spark",
+    "Hitmaker"
+   ]
+  },
+  {
+   "name": "Ashe",
+   "cost": 2,
+   "traits": []
+  },
+  {
+   "name": "Camille",
+   "cost": 2,
+   "traits": []
+  },
+  {
+   "name": "Ezreal",
+   "cost": 2,
+   "traits": []
+  },
+  {
+   "name": "Gragas",
+   "cost": 2,
+   "traits": [
+    "KDA",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Illaoi",
+   "cost": 2,
+   "traits": [
+    "Illbeats",
+    "Juggernaut",
+    "Frontman"
+   ]
+  },
+  {
+   "name": "Jax",
+   "cost": 2,
+   "traits": [
+    "Bodyguard",
+    "Heartsteel"
+   ]
+  },
+  {
+   "name": "Lucian",
+   "cost": 2,
+   "traits": [
+    "Virtuosos",
+    "Encore",
+    "Arcanist"
+   ]
+  },
+  {
+   "name": "Nasus",
+   "cost": 2,
+   "traits": [
+    "Bodyguard",
+    "Heartsteel"
+   ]
+  },
+  {
+   "name": "Qiyana",
+   "cost": 2,
+   "traits": [
+    "Renegade",
+    "KDA",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Renekton",
+   "cost": 2,
+   "traits": [
+    "Ocean Song",
+    "Encore",
+    "Illbeats"
+   ]
+  },
+  {
+   "name": "Samira",
+   "cost": 2,
+   "traits": []
+  },
+  {
+   "name": "Seraphine Indie",
+   "cost": 2,
+   "traits": []
+  },
+  {
+   "name": "Amumu",
+   "cost": 3,
+   "traits": [
+    "Amumu (unique)"
+   ]
+  },
+  {
+   "name": "Bard",
+   "cost": 3,
+   "traits": [
+    "Swiftstriker",
+    "Jazz",
+    "Frontman"
+   ]
+  },
+  {
+   "name": "Braum",
+   "cost": 3,
+   "traits": [
+    "Trickshot",
+    "Illbeats",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Briar",
+   "cost": 3,
+   "traits": []
+  },
+  {
+   "name": "Draven",
+   "cost": 3,
+   "traits": [
+    "Trickshot",
+    "Illbeats",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Ekko",
+   "cost": 3,
+   "traits": []
+  },
+  {
+   "name": "Evelynn",
+   "cost": 3,
+   "traits": [
+    "Renegade",
+    "KDA",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Galio",
+   "cost": 3,
+   "traits": [
+    "Jazz",
+    "Frontman",
+    "Arcanist"
+   ]
+  },
+  {
+   "name": "K Sante",
+   "cost": 3,
+   "traits": [
+    "Bodyguard",
+    "Heartsteel"
+   ]
+  },
+  {
+   "name": "Kaisa",
+   "cost": 3,
+   "traits": [
+    "Trickshot",
+    "Illbeats",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Swain",
+   "cost": 3,
+   "traits": [
+    "Demon Vision",
+    "Frontman",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Syndra",
+   "cost": 3,
+   "traits": [
+    "Ocean Song",
+    "Encore",
+    "Illbeats"
+   ]
+  },
+  {
+   "name": "Tibbers",
+   "cost": 3,
+   "traits": []
+  },
+  {
+   "name": "Viego",
+   "cost": 3,
+   "traits": []
+  },
+  {
+   "name": "Ahri",
+   "cost": 4,
+   "traits": []
+  },
+  {
+   "name": "Alistar",
+   "cost": 4,
+   "traits": [
+    "Alistar (unique)",
+    "Arcanist",
+    "Swiftstriker"
+   ]
+  },
+  {
+   "name": "Aurora",
+   "cost": 4,
+   "traits": []
+  },
+  {
+   "name": "Garen",
+   "cost": 4,
+   "traits": [
+    "Garen (unique)"
+   ]
+  },
+  {
+   "name": "Graves",
+   "cost": 4,
+   "traits": [
+    "Ocean Song",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Jhin",
+   "cost": 4,
+   "traits": [
+    "Virtuosos",
+    "Encore",
+    "Arcanist"
+   ]
+  },
+  {
+   "name": "Jinx",
+   "cost": 4,
+   "traits": [
+    "Ionic Spark",
+    "Hitmaker"
+   ]
+  },
+  {
+   "name": "Kayle",
+   "cost": 4,
+   "traits": [
+    "Pentakill",
+    "Swiftstriker",
+    "Arcanist"
+   ]
+  },
+  {
+   "name": "Leona",
+   "cost": 4,
+   "traits": [
+    "Bodyguard",
+    "Heartsteel"
+   ]
+  },
+  {
+   "name": "Locke",
+   "cost": 4,
+   "traits": [
+    "Swiftstriker",
+    "Arcanist",
+    "Jazz"
+   ]
+  },
+  {
+   "name": "Mel",
+   "cost": 4,
+   "traits": [
+    "Arcanist",
+    "Jazz",
+    "Rn B"
+   ]
+  },
+  {
+   "name": "Shyvana",
+   "cost": 4,
+   "traits": [
+    "Ionic Spark",
+    "Hitmaker"
+   ]
+  },
+  {
+   "name": "Thresh",
+   "cost": 4,
+   "traits": [
+    "Virtuosos",
+    "Encore",
+    "Arcanist"
+   ]
+  },
+  {
+   "name": "Vayne",
+   "cost": 4,
+   "traits": [
+    "Trickshot",
+    "Juggernaut",
+    "Illbeats"
+   ]
+  },
+  {
+   "name": "Yasuo",
+   "cost": 4,
+   "traits": []
+  },
+  {
+   "name": "Yone",
+   "cost": 4,
+   "traits": []
+  },
+  {
+   "name": "Yorick",
+   "cost": 4,
+   "traits": [
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Yuumi",
+   "cost": 4,
+   "traits": [
+    "Illbeats",
+    "Juggernaut",
+    "Frontman"
+   ]
+  },
+  {
+   "name": "Zac",
+   "cost": 4,
+   "traits": [
+    "Ocean Song",
+    "Juggernaut"
+   ]
+  },
+  {
+   "name": "Dr Mundo",
+   "cost": 5,
+   "traits": [
+    "Dr Mundo (unique)"
+   ]
+  },
+  {
+   "name": "Gwen",
+   "cost": 5,
+   "traits": [
+    "Gwen (unique)"
+   ]
+  },
+  {
+   "name": "Miss Fortune",
+   "cost": 5,
+   "traits": [
+    "Miss Fortune (unique)"
+   ]
+  },
+  {
+   "name": "Nidalee",
+   "cost": 5,
+   "traits": [
+    "Nidalee (unique)"
+   ]
+  },
+  {
+   "name": "Nunu",
+   "cost": 5,
+   "traits": [
+    "Nunu (unique)"
+   ]
+  },
+  {
+   "name": "Pyke",
+   "cost": 5,
+   "traits": [
+    "Renegade"
+   ]
+  },
+  {
+   "name": "Rakan",
+   "cost": 5,
+   "traits": [
+    "Rakan (unique)"
+   ]
+  },
+  {
+   "name": "Rell",
+   "cost": 5,
+   "traits": [
+    "Rell (unique)",
+    "Rn B"
+   ]
+  },
+  {
+   "name": "Smeech",
+   "cost": 5,
+   "traits": [
+    "Arcanist",
+    "Jazz",
+    "Rn B"
+   ]
+  },
+  {
+   "name": "Taliyah",
+   "cost": 5,
+   "traits": [
+    "Ocean Song",
+    "Encore",
+    "Illbeats"
+   ]
+  },
+  {
+   "name": "Twisted Fate",
+   "cost": 5,
+   "traits": [
+    "Twisted Fate (unique)",
+    "Juggernaut",
+    "Trickshot"
+   ]
+  },
+  {
+   "name": "Vi",
+   "cost": 5,
+   "traits": [
+    "KDA"
+   ]
+  },
+  {
+   "name": "Vladimir",
+   "cost": 5,
+   "traits": [
+    "Virtuosos",
+    "Encore",
+    "Arcanist"
+   ]
+  },
+  {
+   "name": "Zeri",
+   "cost": 5,
+   "traits": [
+    "Zeri (unique)",
+    "Swiftstriker"
+   ]
+  }
+ ],
+ "traits": [
+  {
+   "name": "Alistar (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Amumu (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Arcanist",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Bodyguard",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 6,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "Choreographer",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Demon Vision",
+   "breakpoints": [
+    {
+     "min": 3,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Dr Mundo (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "EDM",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Encore",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Frontman",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Garen (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Gwen (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Heartsteel",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Hitmaker",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Illbeats",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 3,
+     "style": 2
+    },
+    {
+     "min": 4,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "Ionic Spark",
+   "breakpoints": [
+    {
+     "min": 6,
+     "style": 2
+    },
+    {
+     "min": 8,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "Jazz",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 3,
+     "style": 2
+    }
+   ]
+  },
+  {
+   "name": "Juggernaut",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 4,
+     "style": 2
+    }
+   ]
+  },
+  {
+   "name": "KDA",
+   "breakpoints": [
+    {
+     "min": 3,
+     "style": 1
+    },
+    {
+     "min": 5,
+     "style": 2
+    }
+   ]
+  },
+  {
+   "name": "Manager",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Miss Fortune (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Mosher",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 6,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "Nidalee (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Nunu (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Ocean Song",
+   "breakpoints": [
+    {
+     "min": 3,
+     "style": 1
+    },
+    {
+     "min": 7,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "Pentakill",
+   "breakpoints": [
+    {
+     "min": 3,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Rakan (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Rell (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Renegade",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 3,
+     "style": 2
+    },
+    {
+     "min": 5,
+     "style": 4
+    }
+   ]
+  },
+  {
+   "name": "Rn B",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    },
+    {
+     "min": 2,
+     "style": 2
+    }
+   ]
+  },
+  {
+   "name": "Seraphine Superstar",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Swiftstriker",
+   "breakpoints": [
+    {
+     "min": 2,
+     "style": 1
+    },
+    {
+     "min": 3,
+     "style": 2
+    },
+    {
+     "min": 4,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "Trickshot",
+   "breakpoints": [
+    {
+     "min": 3,
+     "style": 2
+    },
+    {
+     "min": 4,
+     "style": 3
+    }
+   ]
+  },
+  {
+   "name": "True Damage",
+   "breakpoints": [
+    {
+     "min": 3,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Twisted Fate (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  },
+  {
+   "name": "Virtuosos",
+   "breakpoints": [
+    {
+     "min": 4,
+     "style": 2
+    }
+   ]
+  },
+  {
+   "name": "Zeri (unique)",
+   "breakpoints": [
+    {
+     "min": 1,
+     "style": 1
+    }
+   ]
+  }
+ ]
+}

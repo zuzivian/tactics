@@ -8,7 +8,8 @@ import {
   interest, goldToLevel, XP_TO_NEXT, debrief, calibrate, habitsFor, rosterFromGames, randomSeed, STYLES,
   buyShop, sellUnit, sellValue, moveUnit, unitsAt, BOARD_ROWS, BOARD_COLS, BENCH, START_HP, buildSchedule,
 } from './trainer-sim.js';
-import { esc, placeBadge, iconSrc, initials } from './ui.js';
+import { esc, placeBadge, iconSrc, initials, icon, trait as traitBadge } from './ui.js';
+import { indexRoster, synergies, advancingTraits, mergeRoster, goldBand, traitCounts } from './trainer-roster.js';
 
 const STORE_KEY = 'tactics.trainer.runs.v2';
 function loadRuns() {
@@ -53,13 +54,26 @@ async function boot() {
   } catch { note = 'Could not load your games; using defaults. '; }
 
   const calib = calibrate(data.games);
-  const { set, roster } = rosterFromGames(data.games);
+  // Roster: current set from the build (assets/tft/roster.js), traits filled
+  // from the committed fallback (data/trainer-roster.json) when missing.
+  let liveRoster = null;
+  let fallback = null;
+  try { liveRoster = (await import('../assets/tft/roster.js')).ROSTER; } catch { /* no build roster */ }
+  try { const r = await fetch('data/trainer-roster.json'); if (r.ok) fallback = await r.json(); } catch { /* none */ }
+  let full = mergeRoster(liveRoster, fallback);
+  if (!full?.champions?.length) {
+    const g = rosterFromGames(data.games);
+    full = { set: g.set, source: 'default roster', champions: g.roster.map((u) => ({ ...u, traits: [] })), traits: [] };
+  }
+  const idx = indexRoster(full);
+  const roster = full.champions.map((c) => ({ name: c.name, cost: c.cost }));
+  const set = full.set;
   const slugs = Object.keys(data.players || {}).length ? Object.keys(data.players) : ['nat', 'allison'];
   const labelOf = (s) => data.players?.[s]?.label || s;
-  const state = { as: slugs.includes(params.get('as')) ? params.get('as') : slugs[0], game: null, runs: loadRuns(), recorded: false, sel: null };
+  const state = { as: slugs.includes(params.get('as')) ? params.get('as') : slugs[0], game: null, runs: loadRuns(), recorded: false, sel: null, scout: null };
 
   $('#calib').textContent = `${note}Calibrated from ${calib.n} player-games (Double Up together, revival queues excluded): combat sharpness β ${calib.beta}${calib.fitted !== calib.beta ? ` (fit ${calib.fitted}, clamped)` : ''}. `
-    + `Champion pool: ${set ? `Set ${set} units seen in your games` : 'default roster'} (${roster.length} champions).`;
+    + `Champion pool: Set ${set ?? '?'}, ${roster.length} champions (${full.source}).`;
 
   function seg() {
     $('#as').innerHTML = slugs.map((s) => `<button type="button" data-k="${esc(s)}" aria-pressed="${s === state.as}">Play as ${esc(labelOf(s))}</button>`).join('');
@@ -79,6 +93,7 @@ async function boot() {
     state.habits = habits;
     state.recorded = false;
     state.sel = null;
+    state.scout = null;
     $('#seed').value = state.game.seed;
     try {
       const url = new URL(location.href);
@@ -105,6 +120,7 @@ async function boot() {
     renderLadder();
     renderPartner();
     renderSel();
+    renderSyn();
     const me = you(g);
     const t = g.turn;
     $('#roll').disabled = me.gold < 2;
@@ -142,27 +158,74 @@ async function boot() {
     }).join('')}</div>`;
   }
 
+  const tipU = (u) => `data-tip="u:${esc(u.name)}:${u.star ?? 1}"`;
+
+  // The board area shows your board, or a scouted player's (read-only).
+  function viewed() {
+    const g = state.game;
+    const p = state.scout ? g.players.find((x) => x.id === state.scout) : null;
+    return p && p.id !== 'you' ? p : null;
+  }
+  function placed(p) {
+    // AI boards have no positions: lay them out front to back, deterministic.
+    const { board, bench } = boardUnits(p);
+    const order = [3, 1, 5, 0, 6, 2, 4];
+    const spots = [];
+    for (const r of [0, 1, 2, 3]) for (const c of order) spots.push({ r, c });
+    return { board: board.map((u, i) => ({ ...u, loc: { t: 'board', ...spots[i] } })), bench };
+  }
+
   function renderBoard() {
-    const me = you(state.game);
-    const at = (r, c) => me.units.find((u) => u.loc.t === 'board' && u.loc.r === r && u.loc.c === c);
+    const g = state.game;
+    const me = you(g);
+    const sp = viewed();
+    const units = sp ? placed(sp).board : me.units;
+    const at = (r, c) => units.find((u) => u.loc.t === 'board' && u.loc.r === r && u.loc.c === c);
+    $('#scoutbar').innerHTML = sp
+      ? `<span><b>Scouting ${esc(sp.name)}</b> · lv ${sp.level} · gold ${goldBand(sp.gold)} · ${sp.streak > 0 ? `${sp.streak}-win` : sp.streak < 0 ? `${-sp.streak}-loss` : 'no'} streak · strength ${strength(sp).toFixed(1)} · ${esc(STYLES[sp.style] || '')}</span>
+         <button type="button" class="btn" id="back">Back to your board <small>B or Esc</small></button>`
+      : '';
+    $('#scoutbar').hidden = !sp;
+    $('#table').classList.toggle('scouting', !!sp);
+    if (sp) $('#back').onclick = () => { state.scout = null; render(); };
     let html = '';
     for (let r = 0; r < BOARD_ROWS; r++) {
       html += `<div class="hexrow${r % 2 ? ' odd' : ''}" role="row">`;
       for (let c = 0; c < BOARD_COLS; c++) {
         const u = at(r, c);
-        const sel = u && u.id === state.sel;
-        html += `<button type="button" class="cell${sel ? ' sel' : ''}${state.sel && !u ? ' target' : ''}" data-t="board" data-r="${r}" data-c="${c}"${u ? ` data-id="${u.id}" draggable="true"` : ''} aria-label="${u ? esc(unitLabel(u)) : `Empty hex ${r + 1}-${c + 1}`}">${u ? token(u) : ''}</button>`;
+        const sel = !sp && u && u.id === state.sel;
+        const attrs = sp ? `${u ? tipU(u) : ''} aria-disabled="true"` : `data-t="board" data-r="${r}" data-c="${c}"${u ? ` data-id="${u.id}" draggable="true" ${tipU(u)}` : ''}`;
+        html += `<button type="button" class="cell${sel ? ' sel' : ''}${!sp && state.sel && !u ? ' target' : ''}" ${attrs} aria-label="${u ? esc(unitLabel(u)) : `Empty hex ${r + 1}-${c + 1}`}">${u ? token(u) : ''}</button>`;
       }
       html += '</div>';
     }
     $('#hexboard').innerHTML = html;
     let bench = '';
+    const benchUnits = sp ? placed(sp).bench.slice(0, BENCH).map((u, i) => ({ ...u, loc: { t: 'bench', i } })) : me.units;
     for (let i = 0; i < BENCH; i++) {
-      const u = me.units.find((x) => x.loc.t === 'bench' && x.loc.i === i);
-      const sel = u && u.id === state.sel;
-      bench += `<button type="button" class="slot${sel ? ' sel' : ''}" data-t="bench" data-i="${i}"${u ? ` data-id="${u.id}" draggable="true"` : ''} aria-label="${u ? esc(unitLabel(u)) : `Empty bench slot ${i + 1}`}">${u ? token(u) : ''}</button>`;
+      const u = benchUnits.find((x) => x.loc.t === 'bench' && x.loc.i === i);
+      const sel = !sp && u && u.id === state.sel;
+      const attrs = sp ? `${u ? tipU(u) : ''} aria-disabled="true"` : `data-t="bench" data-i="${i}"${u ? ` data-id="${u.id}" draggable="true" ${tipU(u)}` : ''}`;
+      bench += `<button type="button" class="slot${sel ? ' sel' : ''}" ${attrs} aria-label="${u ? esc(unitLabel(u)) : `Empty bench slot ${i + 1}`}">${u ? token(u) : ''}</button>`;
     }
     $('#bench').innerHTML = bench;
+    if (sp) {
+      const extra = placed(sp).bench.length - BENCH;
+      if (extra > 0) $('#bench').insertAdjacentHTML('beforeend', `<p class="note">+${extra} more on the bench</p>`);
+    }
+  }
+
+  function renderSyn() {
+    const g = state.game;
+    const sp = viewed();
+    const p = sp || you(g);
+    const names = sp ? boardUnits(sp).board.map((u) => u.name) : unitsAt(p, 'board').map((u) => u.name);
+    const syn = synergies(names, idx);
+    $('#syn-h').textContent = sp ? `Synergies: ${sp.name}` : 'Your synergies';
+    $('#syn').innerHTML = syn.length
+      ? `<ul class="synlist">${syn.map((t) => `<li class="${t.active ? 'on' : 'off'}"><span tabindex="0" data-tip="t:${esc(t.name)}:${t.count}">${traitBadge({ name: t.name, units: t.count, style: t.style })}</span>
+          <span class="prog">${t.next ? `${t.count}/${t.next}` : t.tiers ? 'max' : `${t.count}`}</span></li>`).join('')}</ul>`
+      : `<p class="muted">${idx.trait.size ? 'No units on the board yet.' : 'No trait data in this roster.'}</p>`;
   }
 
   function renderHud() {
@@ -183,12 +246,16 @@ async function boot() {
 
   function renderShop() {
     const me = you(state.game);
+    const mine = unitsAt(me, 'board').map((u) => u.name);
     $('#shop').innerHTML = me.shop.map((u, i) => {
       if (!u) return `<div class="card-u empty" aria-label="Slot ${i + 1} empty">—</div>`;
       const own = me.copies.get(u.name) || 0;
       const can = me.gold >= u.cost;
-      return `<button type="button" class="card-u tc${u.cost}" data-slot="${i}" ${can ? '' : 'disabled'} aria-label="Buy ${esc(u.name)}, ${u.cost} gold${own ? `, you hold ${own}` : ''} (key ${i + 1})">
+      const ts = idx.champ.get(u.name)?.traits || [];
+      const adv = new Set(advancingTraits(u.name, mine, idx));
+      return `<button type="button" class="card-u tc${u.cost}${adv.size ? ' adv' : ''}" data-slot="${i}" data-tip="u:${esc(u.name)}:1" ${can ? '' : 'disabled'} aria-label="Buy ${esc(u.name)}, ${u.cost} gold${ts.length ? `, ${esc(ts.join(', '))}` : ''}${adv.size ? `, advances ${esc([...adv].join(', '))}` : ''}${own ? `, you hold ${own}` : ''} (key ${i + 1})">
         <span class="pic"><span class="key">${i + 1}</span>${own ? `<span class="own">×${own}</span>` : ''}${pic(u.name)}</span>
+        ${ts.length ? `<span class="tchips">${ts.map((t) => `<span class="tchip${adv.has(t) ? ' up' : ''}">${icon('trait', t)}<span>${esc(t)}</span></span>`).join('')}</span>` : ''}
         <span class="meta"><b>${esc(u.name)}</b><span>${u.cost}g</span></span></button>`;
     }).join('');
   }
@@ -204,7 +271,7 @@ async function boot() {
       return `<li class="team${tm.id === 0 ? ' us' : ''}${tm.placement ? ' out' : ''}">
         <div class="row"><b>${name}</b><span>${tm.placement ? `out · ${tm.placement}` : `${hp} HP`}</span></div>
         <div class="hpbar" role="meter" aria-label="${name} HP" aria-valuenow="${hp}" aria-valuemax="${START_HP}"><i style="width:${(hp / START_HP) * 100}%"></i></div>
-        <div class="who">${ps.map((p) => `<span title="${esc(STYLES[p.style] || 'You')}">${esc(p === me ? 'You' : p.name)} · lv ${p.level}</span>`).join('<br>')}</div></li>`;
+        <div class="who">${ps.map((p) => `<button type="button" class="scout${state.scout === p.id || (!state.scout && p === me) ? ' on' : ''}" data-scout="${p.id}" title="${esc(STYLES[p.style] || 'Your board')}" aria-label="${p === me ? 'Your board' : `Scout ${esc(p.name)}`}">${esc(p === me ? 'You' : p.name)} · lv ${p.level}</button>`).join('')}</div></li>`;
     }).join('');
   }
 
@@ -215,7 +282,8 @@ async function boot() {
     $('#pt-name').textContent = `Partner: ${pt.name}`;
     const units = boardUnits(pt).board;
     $('#partner').innerHTML = `<div class="row"><span class="gold-s">${pt.gold} gold</span> · lv ${pt.level} · strength ${strength(pt).toFixed(1)}</div>
-      <div class="minis">${units.map((u) => `<span class="tok tc${u.cost}" title="${esc(unitLabel(u))}"><span class="tok-in">${pic(u.name)}</span></span>`).join('') || '<span class="muted">No units</span>'}</div>
+      <div class="minis">${units.map((u) => `<span class="tok tc${u.cost}" tabindex="0" ${tipU(u)} aria-label="${esc(unitLabel(u))}"><span class="tok-in">${pic(u.name)}</span></span>`).join('') || '<span class="muted">No units</span>'}</div>
+      <button type="button" class="linkish" data-scout="partner">Scout ${esc(pt.name)}'s board</button>
       <p class="note">Plays ${esc(pt.name)}'s habits: their level curve, and keeps about ${state.habits.hoard} gold even when the team is low (${Math.round(state.habits.dieWithGoldRate * 100)}% of their late games ended with 10+ gold).</p>`;
     const spare = spareFor(me, pt);
     $('#send').innerHTML = spare ? `Send ${esc(spare.name)} <small>a bench copy they hold · S</small>` : 'Send <small>nothing on your bench they hold · S</small>';
@@ -293,12 +361,13 @@ async function boot() {
     g.lastKind = g.turn?.kind;
     endRound(g);
     state.sel = null;
+    state.scout = null;
     if (!g.over) startRound(g);
   });
   const locOf = (el) => (el.dataset.t === 'board' ? { t: 'board', r: Number(el.dataset.r), c: Number(el.dataset.c) } : { t: 'bench', i: Number(el.dataset.i) });
 
   function clickCell(el) {
-    if (!live()) return;
+    if (!live() || state.scout) return;
     const id = el.dataset.id ? Number(el.dataset.id) : null;
     if (state.sel == null) {
       if (id != null) state.sel = id;
@@ -327,7 +396,7 @@ async function boot() {
     $(zone).addEventListener('drop', (e) => {
       e.preventDefault();
       const id = Number(e.dataTransfer.getData('text/plain'));
-      if (!id || !live()) return;
+      if (!id || !live() || state.scout) return;
       const me = you(state.game);
       if (zone === '#shop') sellUnit(me, state.game, id);
       else {
@@ -338,6 +407,75 @@ async function boot() {
       render();
     });
   }
+
+  // ---- scouting ---------------------------------------------------------
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-scout]');
+    if (!b || !live()) return;
+    state.scout = b.dataset.scout === 'you' ? null : b.dataset.scout;
+    state.sel = null;
+    render();
+    $('#hexboard').scrollIntoView?.({ block: 'nearest' });
+  });
+
+  // ---- tooltips: hover, keyboard focus, long-press on touch ---------------
+  const tip = $('#tip');
+  let tipFor = null;
+  function tipHtml(spec) {
+    const [kind, name, n] = spec.split(':');
+    if (kind === 'u') {
+      const c = idx.champ.get(name) || { name, cost: roster.find((u) => u.name === name)?.cost, traits: [] };
+      const mine = viewed() ? boardUnits(viewed()).board.map((u) => u.name) : unitsAt(you(state.game), 'board').map((u) => u.name);
+      const counts = traitCounts(mine, idx);
+      return `<b>${esc(name)}</b> <span class="muted">${'★'.repeat(Number(n) || 1)} · ${c.cost ?? '?'}-cost</span>
+        ${c.traits?.length ? `<div class="tt-traits">${c.traits.map((t) => `<span>${icon('trait', t)} ${esc(t)}${counts.get(t) ? ` <span class="muted">(${counts.get(t)})</span>` : ''}</span>`).join('')}</div>` : '<div class="muted">Traits unknown in this roster</div>'}
+        ${c.ability ? `<div><b>${esc(c.ability.name)}</b>: ${esc(c.ability.desc || '')}</div>` : '<div class="muted">Ability text not in this roster.</div>'}
+        <div class="muted">Items: none (items aren't simulated)</div>`;
+    }
+    const t = idx.trait.get(name);
+    const count = Number(n) || 0;
+    return `<b>${esc(name)}</b>${count ? ` <span class="muted">${count} on board</span>` : ''}
+      ${t?.desc ? `<div>${esc(t.desc)}</div>` : ''}
+      ${t?.breakpoints?.length ? `<ol class="tt-bps">${t.breakpoints.map((b) => `<li class="${count >= b.min ? 'hit' : ''}">(${b.min}) ${esc(b.desc || '')}</li>`).join('')}</ol>` : '<div class="muted">Breakpoints unknown in this roster</div>'}
+      ${full.source.includes('inferred') ? '<div class="muted">Inferred from your games; may be incomplete.</div>' : ''}`;
+  }
+  function showTip(el) {
+    const spec = el?.dataset?.tip;
+    if (!spec) return;
+    tipFor = el;
+    tip.innerHTML = tipHtml(spec);
+    tip.hidden = false;
+    el.setAttribute('aria-describedby', 'tip');
+    const r = el.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    const top = r.top - h - 8 > 0 ? r.top - h - 8 : r.bottom + 8;
+    tip.style.left = `${left + window.scrollX}px`;
+    tip.style.top = `${top + window.scrollY}px`;
+  }
+  function hideTip() {
+    if (tipFor) tipFor.removeAttribute('aria-describedby');
+    tipFor = null;
+    tip.hidden = true;
+  }
+  document.addEventListener('mouseover', (e) => { const el = e.target.closest?.('[data-tip]'); if (el && el !== tipFor) showTip(el); else if (!el && tipFor) hideTip(); });
+  document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[data-tip]'); if (el) showTip(el); else hideTip(); });
+  document.addEventListener('focusout', () => hideTip());
+  let press = null;
+  let longPressed = false;
+  document.addEventListener('touchstart', (e) => {
+    const el = e.target.closest?.('[data-tip]');
+    longPressed = false;
+    clearTimeout(press);
+    if (!el) { hideTip(); return; }
+    press = setTimeout(() => { longPressed = true; showTip(el); }, 450);
+  }, { passive: true });
+  document.addEventListener('touchend', () => clearTimeout(press), { passive: true });
+  document.addEventListener('touchmove', () => clearTimeout(press), { passive: true });
+  // A long-press shows the tooltip instead of buying/selecting.
+  document.addEventListener('click', (e) => { if (longPressed) { longPressed = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('[data-tip]') && tipFor) e.preventDefault(); });
 
   $('#roll').onclick = doRoll;
   $('#xp').onclick = doXp;
@@ -356,6 +494,8 @@ async function boot() {
     else if (!over && k === 's') doSend();
     else if (!over && k === 'x') doSell();
     else if (!over && ['1', '2', '3', '4', '5'].includes(k)) doBuy(Number(k) - 1);
+    else if (k === 'escape' && !tip.hidden) hideTip();
+    else if (!over && (k === 'b' || k === 'escape') && state.scout) { state.scout = null; render(); }
     else if (!over && k === 'escape') { state.sel = null; render(); }
     else if (!over && (k === 'e' || (k === 'enter' && !e.target.closest?.('button, a')))) doEnd();
     else if (over && k === 'n') start(randomSeed());
