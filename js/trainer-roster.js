@@ -7,6 +7,10 @@
 // The live roster is generated at build time into assets/tft/roster.js; the
 // committed fallback is data/trainer-roster.json (from data/games.json).
 
+// The set the trainer plays. Pinned: "newest in the data" picks PBE, event or
+// tutorial sets. The build can override it with TFT_SET.
+export const TFT_SET = 19;
+
 export const TIER_NAMES = { 0: 'inactive', 1: 'bronze', 2: 'silver', 3: 'gold', 4: 'prismatic' };
 
 const setNum = (id) => {
@@ -28,14 +32,15 @@ function traitsFromEffects(effects = []) {
  * Data Dragon may only carry id/name/tier/image; traits and abilities are
  * taken when present and left empty otherwise.
  */
-export function rosterFromDdragon(champJson, traitJson) {
-  const champs = Object.values(champJson?.data || {}).filter((e) => e?.name && e.tier >= 1 && e.tier <= 5);
+export function rosterFromDdragon(champJson, traitJson, { set = TFT_SET } = {}) {
+  // Only TFT<set>_ ids: Data Dragon also ships older, event and PBE entries.
+  const prefix = new RegExp(`^TFT${set}_`, 'i');
+  const champs = Object.values(champJson?.data || {}).filter((e) => e?.name && e.tier >= 1 && e.tier <= 5 && prefix.test(e.id || ''));
   if (!champs.length) return null;
-  const set = Math.max(...champs.map((e) => setNum(e.id)));
   const traitById = new Map();
-  for (const t of Object.values(traitJson?.data || {})) if (setNum(t.id) === set || !set) traitById.set(t.id, t);
+  for (const t of Object.values(traitJson?.data || {})) if (prefix.test(t?.id || '')) traitById.set(t.id, t);
   const traitName = (x) => (traitById.get(x)?.name ?? x);
-  const champions = champs.filter((e) => setNum(e.id) === set)
+  const champions = champs
     .map((e) => ({
       name: e.name,
       cost: e.tier,
@@ -84,14 +89,20 @@ const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
  * with most champions, so event/mutator variants don't win). Defensive about
  * missing fields: anything malformed is skipped, and no usable set -> null.
  */
-export function rosterFromCdragon(json) {
+export function rosterFromCdragon(json, { set = TFT_SET } = {}) {
   const sets = json?.setData ?? json?.sets;
   const list = Array.isArray(sets) ? sets : Object.values(sets || {});
   const real = (c) => c && typeof c.name === 'string' && c.name && isNum(c.cost) && c.cost >= 1 && c.cost <= 5 && Array.isArray(c.traits) && c.traits.length;
-  const usable = list.filter((s) => s && Array.isArray(s.champions) && s.champions.filter(real).length >= 5);
-  if (!usable.length) return null;
   const num = (s) => Number(s.number ?? s.set ?? 0) || 0;
-  const latest = usable.reduce((a, b) => (num(b) > num(a) || (num(b) === num(a) && b.champions.filter(real).length > a.champions.filter(real).length) ? b : a));
+  // Entries of the pinned set only; the standard mutator ("TFTSet19") beats
+  // event, revival, tutorial or PvE variants of the same number.
+  const usable = list.filter((s) => s && num(s) === set && Array.isArray(s.champions) && s.champions.filter(real).length >= 5);
+  if (!usable.length) return null;
+  const mut = (s) => String(s.mutator ?? s.name ?? '');
+  const standard = (s) => new RegExp(`^TFTSet${set}$`, 'i').test(mut(s));
+  const variant = (s) => /event|revival|tutorial|pve|pbe|turbo|hyper|double|remix|mode/i.test(mut(s));
+  const rank = (s) => (standard(s) ? 2 : variant(s) ? 0 : 1);
+  const latest = usable.reduce((a, b) => (rank(b) > rank(a) || (rank(b) === rank(a) && b.champions.filter(real).length > a.champions.filter(real).length) ? b : a));
   const champions = latest.champions.filter(real).map((c) => ({
     name: clean(c.name),
     cost: c.cost,
@@ -107,7 +118,7 @@ export function rosterFromCdragon(json) {
       breakpoints: effects.map((e, i) => ({ min: e.minUnits, max: isNum(e.maxUnits) && e.maxUnits < 25 ? e.maxUnits : null, style: isNum(e.style) ? e.style : null, ...(txt.rows[i] ? { desc: txt.rows[i] } : {}) })),
     };
   });
-  return dedupe({ set: num(latest) || null, source: 'CommunityDragon', champions, traits });
+  return dedupe({ set: num(latest) || null, mutator: mut(latest) || null, source: 'CommunityDragon', champions, traits });
 }
 
 function dedupe(r) {
@@ -124,10 +135,9 @@ function dedupe(r) {
  * unit, breakpoints from the fewest units seen at each tier. Labelled
  * "inferred" in the UI.
  */
-export function rosterFromGames(games = []) {
-  const ok = games.filter((g) => g.set != null && g.mode !== 'revival' && !(g.queueId >= 6100 && g.queueId <= 6130));
+export function rosterFromGames(games = [], { set = TFT_SET } = {}) {
+  const ok = games.filter((g) => g.set === set && g.mode !== 'revival' && !(g.queueId >= 6100 && g.queueId <= 6130));
   if (!ok.length) return null;
-  const set = Math.max(...ok.map((g) => g.set));
   const boards = [];
   for (const g of ok.filter((x) => x.set === set)) for (const p of Object.values(g.players || {})) boards.push(p);
   const cost = new Map();
