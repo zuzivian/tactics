@@ -19,7 +19,8 @@ export function modeOf(info) {
   return 'other';
 }
 
-const PREFIX = /^(TFT|Set)\d*[a-z]?_/i;
+// TFT13_, Set13_, and revival-event ids like TFTEvent5YR_ / TFT_EventPM_
+const PREFIX = /^(TFT_?Event[A-Za-z0-9]*_|(TFT|Set)\d*[a-z]?_)/i;
 
 function splitCamel(s) {
   return s
@@ -30,19 +31,52 @@ function splitCamel(s) {
     .trim();
 }
 
+// Strip set markers from an api id. Handles the classic "TFT13_" / "Set13_" prefix
+// and the Set 18+ "DA_" scheme, where the set number appears as a "_18_" token
+// or glued to a word: DA_18_Lillia, DA_Lillia19, DA_Seraphine19_Indie, DA_Gromp18_AP.
+function stripSet(id) {
+  return String(id)
+    .replace(PREFIX, '')
+    .replace(/^DA_/i, '')
+    .replace(/^\d{1,2}_/, '')
+    .replace(/(?<=[A-Za-z])\d{1,2}(?=_|$)/g, '');
+}
+
 export function prettyUnit(id = '') {
-  return splitCamel(String(id).replace(PREFIX, '')) || String(id);
+  // _AD/_AP/_Base are mode variants of the same champion; keep one name so
+  // contested-unit matching and icons treat them as the same unit
+  const s = stripSet(id).replace(/_(AD|AP|Base)$/i, '');
+  return splitCamel(s) || String(id);
 }
 
 export function prettyTrait(id = '') {
-  // some sets suffix trait ids with the set number (e.g. TFT19_DA_Illbeats19)
-  return splitCamel(String(id).replace(PREFIX, '').replace(/(?<=[A-Za-z])\d{2}$/, '')) || String(id);
+  let s = stripSet(id);
+  const unique = /_?UniqueTrait$/i.test(s);
+  s = s.replace(/_?UniqueTrait$/i, '').replace(/_?Trait$/, '');
+  const name = splitCamel(s) || String(id);
+  return unique ? `${name} (unique)` : name;
+}
+
+// Item id without set markers: TFT_Item_X, TFT13_Item_X, DA_X, DA_18_X, DA_Item_X,
+// DA_Component_X, DA_Artifact_X.
+function itemCore(id) {
+  return String(id)
+    .replace(/^TFT\d*[a-z]?_Item_/i, '')
+    .replace(/^DA_(Item_)?/i, '')
+    .replace(PREFIX, '')
+    .replace(/^Item_/i, '')
+    .replace(/^\d{1,2}_/, '')
+    .replace(/^(Component|Artifact)_/i, '')
+    .replace(/Item$/, '');
 }
 
 export function prettyItem(id = '') {
-  let s = String(id).replace(/^TFT\d*[a-z]?_Item_/i, '').replace(PREFIX, '');
-  s = s.replace(/Item$/, '');
-  return splitCamel(s) || String(id);
+  let s = itemCore(id).replace(/(?<=[A-Za-z])\d{1,2}(?=_|$|Emblem)/g, '');
+  let radiant = false;
+  if (/_?Radiant$/.test(s)) { radiant = true; s = s.replace(/_?Radiant$/, ''); }
+  s = s.replace(/^Emblem_?(.+)$/, '$1Emblem').replace(/_Emblem$/, 'Emblem');
+  const name = splitCamel(s) || String(id);
+  return radiant ? `${name} (Radiant)` : name;
 }
 
 const ROMAN = { 1: 'I', 2: 'II', 3: 'III' };
@@ -63,7 +97,7 @@ const COMPONENTS = new Set([
   'NegatronCloak', 'GiantsBelt', 'SparringGloves', 'Spatula', 'FryingPan',
 ]);
 export function isComponent(rawItem = '') {
-  return COMPONENTS.has(String(rawItem).replace(/^TFT\d*[a-z]?_Item_/i, ''));
+  return COMPONENTS.has(itemCore(rawItem));
 }
 
 // Riot "rarity" -> gold cost. Newer sets use 0,1,2,4,6; older ones 0,1,2,3,4.
