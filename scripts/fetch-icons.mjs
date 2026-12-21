@@ -20,10 +20,13 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { prettyUnit, prettyTrait, prettyItem, prettyAugment } from './lib/normalize.mjs';
 import { rosterFromDdragon, rosterFromCdragon } from '../js/trainer-roster.js';
 
-// Optional: CommunityDragon carries per-champion traits, abilities and trait
-// breakpoints that Data Dragon's TFT files may not. Only fetched when
-// TFT_ROSTER_CDRAGON=1 is set on the build.
+// Trainer roster data (traits, abilities, trait breakpoints) comes from
+// CommunityDragon's datamined game data, at BUILD time only, under the same fan
+// policy; icons stay on Data Dragon. Set TFT_ROSTER_CDRAGON=0 to skip it. If it
+// fails or doesn't parse, the roster falls back to Data Dragon fields, and the
+// page then fills traits from data/trainer-roster.json.
 const CDRAGON = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json';
+const CDRAGON_TIMEOUT_MS = 30000; // the file is large
 
 const DD = 'https://ddragon.leagueoflegends.com';
 const ROOT = new URL('../', import.meta.url);
@@ -109,8 +112,8 @@ export function manifestSource(version, matched) {
 const TIMEOUT_MS = 10000; // per request
 const BUDGET_MS = 60000; // whole fetch; afterwards keep what's downloaded
 
-async function getJson(fetchImpl, url) {
-  const r = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+async function getJson(fetchImpl, url, timeout = TIMEOUT_MS) {
+  const r = await fetchImpl(url, { signal: AbortSignal.timeout(timeout) });
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   return r.json();
 }
@@ -155,9 +158,14 @@ export async function fetchIcons({ root = ROOT, version: pinned = process.env.DD
     // Trainer roster for the current set. A failure here never blocks icons.
     let roster = null;
     try {
-      roster = rosterFromDdragon(raw.champion, raw.trait);
-      const thin = !roster || roster.champions.every((c) => !c.traits.length);
-      if (thin && process.env.TFT_ROSTER_CDRAGON === '1' && !late()) roster = rosterFromCdragon(await getJson(fetchImpl, CDRAGON)) || roster;
+      try { roster = rosterFromDdragon(raw.champion, raw.trait); } catch (err) { log(`Data Dragon roster skipped: ${err.message}`); }
+      if (process.env.TFT_ROSTER_CDRAGON !== '0' && !late()) {
+        try {
+          const cd = rosterFromCdragon(await getJson(fetchImpl, CDRAGON, Math.min(CDRAGON_TIMEOUT_MS, Math.max(1000, deadline - Date.now()))));
+          if (cd && cd.champions.length >= 20 && cd.champions.filter((c) => c.traits.length).length >= 10) roster = cd;
+          else log('CommunityDragon roster too thin; keeping Data Dragon fields');
+        } catch (err) { log(`CommunityDragon roster skipped: ${err.message}`); }
+      }
       if (roster) addRosterNames(wanted, roster);
       log(`roster: ${roster ? `${roster.source}, set ${roster.set}, ${roster.champions.length} champions, ${roster.champions.filter((c) => c.traits.length).length} with traits` : 'none'}`);
     } catch (err) { log(`roster skipped: ${err.message}`); roster = null; }

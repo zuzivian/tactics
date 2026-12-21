@@ -50,18 +50,64 @@ export function rosterFromDdragon(champJson, traitJson) {
   return dedupe({ set, source: 'Data Dragon', champions, traits });
 }
 
-/** CommunityDragon cdragon/tft/en_us.json -> roster for the newest set. */
+// Fill @Var@ / @Var*100@ placeholders from a variables object; unknown -> "?".
+function fill(text, vars = {}) {
+  return String(text ?? '').replace(/@([A-Za-z0-9_]+)(\*100)?@/g, (_, k, pct) => {
+    const v = vars[k] ?? vars[Object.keys(vars).find((x) => x.toLowerCase() === k.toLowerCase())];
+    if (typeof v !== 'number') return '?';
+    const n = pct ? v * 100 : v;
+    return String(Math.round(n * 100) / 100);
+  });
+}
+
+// CommunityDragon trait text: a lead-in, then one <row> per breakpoint (or an
+// <expandRow> template repeated). Returns { desc, rows: [text per effect] }.
+function traitText(desc, effects) {
+  const raw = String(desc ?? '');
+  const first = raw.search(/<(row|expandRow)>/i);
+  const lead = clean(first >= 0 ? raw.slice(0, first) : raw);
+  const rows = [...raw.matchAll(/<row>([\s\S]*?)<\/row>/gi)].map((m) => m[1]);
+  const expand = raw.match(/<expandRow>([\s\S]*?)<\/expandRow>/i)?.[1];
+  const out = effects.map((e, i) => {
+    const tpl = rows[i] ?? expand;
+    if (!tpl) return '';
+    return clean(fill(tpl, { ...(e.variables || {}), MinUnits: e.minUnits, MaxUnits: e.maxUnits }));
+  });
+  return { desc: clean(fill(lead, effects[0]?.variables || {})), rows: out };
+}
+
+const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+
+/**
+ * CommunityDragon cdragon/tft/en_us.json -> roster for the current set: the
+ * highest-numbered entry in setData that has real champions (ties: the one
+ * with most champions, so event/mutator variants don't win). Defensive about
+ * missing fields: anything malformed is skipped, and no usable set -> null.
+ */
 export function rosterFromCdragon(json) {
-  const sets = json?.setData || json?.sets;
+  const sets = json?.setData ?? json?.sets;
   const list = Array.isArray(sets) ? sets : Object.values(sets || {});
-  const usable = list.filter((s) => (s.champions || []).some((c) => c.cost >= 1 && c.cost <= 5 && (c.traits || []).length));
+  const real = (c) => c && typeof c.name === 'string' && c.name && isNum(c.cost) && c.cost >= 1 && c.cost <= 5 && Array.isArray(c.traits) && c.traits.length;
+  const usable = list.filter((s) => s && Array.isArray(s.champions) && s.champions.filter(real).length >= 5);
   if (!usable.length) return null;
-  const latest = usable.reduce((a, b) => (Number(b.number ?? b.set ?? 0) > Number(a.number ?? a.set ?? 0) ? b : a));
-  const champions = latest.champions
-    .filter((c) => c.cost >= 1 && c.cost <= 5 && (c.traits || []).length && c.name)
-    .map((c) => ({ name: c.name, cost: c.cost, traits: c.traits.map(clean), ...(c.ability?.name ? { ability: { name: clean(c.ability.name), desc: clean(c.ability.desc) } } : {}) }));
-  const traits = (latest.traits || []).map((t) => ({ name: t.name, ...(t.desc ? { desc: clean(t.desc) } : {}), breakpoints: traitsFromEffects(t.effects) }));
-  return dedupe({ set: Number(latest.number ?? latest.set) || null, source: 'CommunityDragon', champions, traits });
+  const num = (s) => Number(s.number ?? s.set ?? 0) || 0;
+  const latest = usable.reduce((a, b) => (num(b) > num(a) || (num(b) === num(a) && b.champions.filter(real).length > a.champions.filter(real).length) ? b : a));
+  const champions = latest.champions.filter(real).map((c) => ({
+    name: clean(c.name),
+    cost: c.cost,
+    traits: c.traits.map((t) => clean(typeof t === 'string' ? t : t?.name)).filter(Boolean),
+    ...(c.ability?.name ? { ability: { name: clean(c.ability.name), desc: clean(fill(c.ability.desc, Object.fromEntries((c.ability.variables || []).filter((v) => v?.name).map((v) => [v.name, Array.isArray(v.value) ? v.value[Math.min(2, v.value.length - 1)] : v.value])))) } } : {}),
+  }));
+  const traits = (Array.isArray(latest.traits) ? latest.traits : []).filter((t) => t?.name).map((t) => {
+    const effects = (Array.isArray(t.effects) ? t.effects : []).filter((e) => isNum(e?.minUnits) && e.minUnits > 0 && e.minUnits < 25).sort((a, b) => a.minUnits - b.minUnits);
+    const txt = traitText(t.desc, effects);
+    return {
+      name: clean(t.name),
+      ...(txt.desc ? { desc: txt.desc } : {}),
+      breakpoints: effects.map((e, i) => ({ min: e.minUnits, max: isNum(e.maxUnits) && e.maxUnits < 25 ? e.maxUnits : null, style: isNum(e.style) ? e.style : null, ...(txt.rows[i] ? { desc: txt.rows[i] } : {}) })),
+    };
+  });
+  return dedupe({ set: num(latest) || null, source: 'CommunityDragon', champions, traits });
 }
 
 function dedupe(r) {
