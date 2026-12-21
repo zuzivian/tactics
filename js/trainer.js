@@ -6,7 +6,7 @@
 import {
   newGame, startRound, endRound, roll, buyXp, sendSpare, spareFor, you, partnerOf, boardUnits, strength,
   interest, goldToLevel, XP_TO_NEXT, debrief, calibrate, habitsFor, rosterFromGames, randomSeed, STYLES,
-  buyShop, sellUnit, sellValue, moveUnit, unitsAt, BOARD_ROWS, BOARD_COLS, BENCH, START_HP, buildSchedule,
+  buyShop, sellUnit, sellValue, moveUnit, unitsAt, fightLineup, BOARD_ROWS, BOARD_COLS, BENCH, START_HP, buildSchedule,
 } from './trainer-sim.js';
 import { esc, placeBadge, iconSrc, initials, icon, trait as traitBadge } from './ui.js';
 import { indexRoster, synergies, advancingTraits, mergeRoster, goldBand, traitCounts, TFT_SET } from './trainer-roster.js';
@@ -114,15 +114,10 @@ async function boot() {
     $('#debrief').hidden = !g.over;
     $('#play').hidden = g.over;
     if (g.over) { renderDebrief(); return; }
-    renderStage();
-    renderBanner();
-    renderBoard();
-    renderHud();
-    renderShop();
-    renderLadder();
-    renderPartner();
-    renderSel();
-    renderSyn();
+    // Each panel renders on its own, so one failure can't leave the others stale.
+    for (const f of [renderSyn, renderStage, renderBanner, renderBoard, renderHud, renderShop, renderLadder, renderPartner, renderSel]) {
+      try { f(); } catch (err) { console.error(`trainer: ${f.name} failed`, err); }
+    }
     const me = you(g);
     const t = g.turn;
     $('#roll').disabled = me.gold < 2;
@@ -220,14 +215,22 @@ async function boot() {
   function renderSyn() {
     const g = state.game;
     const sp = viewed();
-    const p = sp || you(g);
-    const names = sp ? boardUnits(sp).board.map((u) => u.name) : unitsAt(p, 'board').map((u) => u.name);
+    // Your synergies count the lineup that will fight: board units plus the
+    // bench units auto-filled into open slots before the fight.
+    const lineup = sp ? boardUnits(sp).board.map((u) => ({ ...u, auto: false })) : fightLineup(you(g));
+    const names = lineup.map((u) => u.name);
     const syn = synergies(names, idx);
+    const noTraits = [...new Set(names)].filter((n) => !(idx.champ.get(n)?.traits || []).length);
+    const autos = lineup.filter((u) => u.auto).length;
     $('#syn-h').textContent = sp ? `Synergies: ${sp.name}` : 'Your synergies';
-    $('#syn').innerHTML = syn.length
+    const notes = [
+      !sp && autos ? `Includes ${autos} bench unit${autos === 1 ? '' : 's'} that will auto-fill open slots.` : '',
+      noTraits.length ? `No trait data for ${noTraits.map(esc).join(', ')}.` : '',
+    ].filter(Boolean).map((t) => `<p class="note">${t}</p>`).join('');
+    $('#syn').innerHTML = (syn.length
       ? `<ul class="synlist">${syn.map((t) => `<li class="${t.active ? 'on' : 'off'}"><span tabindex="0" data-tip="t:${esc(t.name)}:${t.count}">${traitBadge({ name: t.name, units: t.count, style: t.style })}</span>
           <span class="prog">${t.next ? `${t.count}/${t.next}` : t.tiers ? 'max' : `${t.count}`}</span></li>`).join('')}</ul>`
-      : `<p class="muted">${idx.trait.size ? 'No units on the board yet.' : 'No trait data in this roster.'}</p>`;
+      : `<p class="muted">${!names.length ? 'No units on the board yet.' : idx.trait.size ? 'No traits from these units.' : 'No trait data in this roster.'}</p>`) + notes;
   }
 
   function renderHud() {
