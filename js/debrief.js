@@ -1,6 +1,7 @@
 import {
   VIEWS, filterGames, habits, gameFacts, outcome, outcomesBy, trend, summary, scaleMax, fmtTime, LEVEL_CURVE,
 } from './analysis.js';
+import * as ui from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,11 +11,7 @@ const state = { data: null, view: 'duo', ocPlayer: null, ocKind: 'traits', open:
 
 const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' }) : '—');
 const fmtDateTime = (t) => (t ? new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'date unknown');
-const placeChip = (o, max) => {
-  if (o == null) return '<span class="muted">—</span>';
-  const q = Math.min(4, Math.ceil((o / max) * 4));
-  return `<span class="place p${q}">${o}</span>`;
-};
+const placeChip = ui.placeBadge;
 const modeLabel = { doubleup: 'Double Up', ranked: 'Ranked', normal: 'Normal', hyperroll: 'Hyper Roll', other: 'Other' };
 
 async function load() {
@@ -270,9 +267,19 @@ function renderOutcomes(games) {
   const label = { traits: 'Trait (active)', augments: 'Augment', units: 'Unit (2+ items)' }[state.ocKind];
   $('#outcomes').innerHTML = rows.length
     ? `<table><thead><tr><th>${label}</th><th class="num">Games</th><th class="num">Avg place</th><th class="num">Top half</th></tr></thead><tbody>${
-      rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.n}</td><td class="num">${r.avg}</td><td class="num">${r.topHalf}/${r.n}</td></tr>`).join('')
+      rows.map((r) => `<tr><td>${ocName(r.name)}</td><td class="num">${r.n}</td><td class="num">${r.avg}</td><td class="num">${r.topHalf}/${r.n}</td></tr>`).join('')
     }</tbody></table>`
     : '<p class="note" style="margin:0">Nothing with 3+ games in this view yet.</p>';
+}
+
+function ocName(name) {
+  const kind = { traits: 'trait', augments: 'augment', units: 'champion' }[state.ocKind];
+  return `<span class="oc-name">${ui.icon(kind, name)}${esc(name)}</span>`;
+}
+
+function contestedMinis(g, names) {
+  const pool = Object.values(g.players).flatMap((p) => p.units || []);
+  return names.slice(0, 3).map((n) => ui.unitMini({ ...pool.find((u) => u.name === n), items: [] }, { contested: true })).join('');
 }
 
 function playerCells(g, s, facts) {
@@ -301,7 +308,7 @@ function renderGames(games, players) {
       + `<td>${fmtDate(g.datetime)}</td><td>${esc(modeLabel[g.mode] || g.mode)}${g.mode === 'doubleup' && !g.together ? ' <span class="muted">(split)</span>' : ''}</td>`
       + `<td class="num">${g.set ?? '—'}</td><td>${g.together ? placeChip(g.teamPlacement, 4) : '<span class="muted">—</span>'}</td>`
       + slugs.map((s) => playerCells(g, s, facts)).join('')
-      + `<td>${facts.contested.length ? `<span class="flag">${facts.contested.length}</span> <span class="muted">${esc(facts.contested.slice(0, 3).join(', '))}</span>` : '<span class="muted">0</span>'}</td></tr>`;
+      + `<td>${facts.contested.length ? `<span class="flag">${facts.contested.length}</span><span class="minis">${contestedMinis(g, facts.contested)}</span>` : '<span class="muted">0</span>'}</td></tr>`;
     return row + (open ? `<tr class="detail-row"><td class="detail" colspan="${5 + slugs.length * 4}">${detail(g, facts, players)}</td></tr>` : '');
   }).join('');
   const t = $('#games');
@@ -321,30 +328,29 @@ function detail(g, facts, players) {
   const cols = Object.keys(g.players).map((s) => {
     const p = g.players[s];
     const f = facts.perPlayer[s];
-    const units = p.units.map((u) => `<span class="unit${contested.has(u.name) ? ' contested' : ''}">${esc(u.name)}${u.star ? ` ${'★'.repeat(u.star)}` : ''}${u.items.length ? ` <span class="it">${esc(u.items.join(', '))}</span>` : ''}</span>`).join('');
     const notes = [];
     if (f.belowCurve) notes.push(`Level ${p.level} when out in ${p.stage}; the standard curve is ${f.expectedLevel} by then.`);
     if ((p.goldLeft ?? 0) >= 10 && f.outcome !== 1) notes.push(`${p.goldLeft} gold left unspent at elimination.`);
     if (f.parked.length) notes.push(`Completed items still on cheap units: ${f.parked.map((x) => `${x.unit} (${x.items.join(', ')})`).join('; ')}.`);
     if (f.components >= 2) notes.push(`${f.components} unbuilt components on board.`);
-    return `<div><h4><span class="swatch sw-${esc(s)}"></span>${esc(players[s]?.label ?? s)}</h4>
+    return `<div class="pc-${esc(s)}"><h4><span class="swatch sw-${esc(s)}"></span>${esc(players[s]?.label ?? s)}</h4>
       <dl class="kv">
-        <dt>Placement</dt><dd>${p.placement}${g.mode === 'doubleup' ? ` (team ${p.teamPlacement})` : ''}</dd>
+        <dt>Placement</dt><dd>${placeChip(p.placement, 8)}${g.mode === 'doubleup' ? ` team ${placeChip(p.teamPlacement, 4)}` : ''}</dd>
         <dt>Level</dt><dd>${p.level ?? '—'}${f.expectedLevel ? ` <span class="muted">(curve ${f.expectedLevel})</span>` : ''}</dd>
         <dt>Out</dt><dd>${esc(p.stage ?? '—')} · ${fmtTime(p.timeEliminated)}</dd>
         <dt>Gold left</dt><dd>${p.goldLeft ?? '—'}</dd>
         <dt>Damage</dt><dd>${p.damage ?? '—'}</dd>
-        <dt>Augments</dt><dd>${esc(p.augments.map((a) => a.name).join(' · ') || '—')}</dd>
-        <dt>Traits</dt><dd class="chips">${esc(p.traits.map((t) => `${t.units ?? ''} ${t.name}`.trim()).join(' · ') || '—')}</dd>
+        <dt>Augments</dt><dd>${ui.augments(p.augments)}</dd>
+        <dt>Traits</dt><dd>${ui.traits(p.traits)}</dd>
       </dl>
-      <div class="units">${units || '<span class="muted">No board data</span>'}</div>
+      ${ui.board(p.units, contested)}
       ${notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>`;
   }).join('');
   const team = [];
-  if (facts.contested.length) team.push(`Both ended with ${facts.contested.join(', ')} (shared pool: you were buying from the same copies).`);
+  if (facts.contested.length) team.push(`⚔ Contested: both ended with ${esc(facts.contested.join(', '))} (shared pool: you were buying from the same copies).`);
   if (facts.firstOut) team.push(`${esc(players[facts.firstOut]?.label)} went out first, ${fmtTime(facts.gapSec)} before their partner.`);
   return `<div class="muted" style="margin-bottom:6px">${fmtDateTime(g.datetime)} · ${g.lengthSec ? `${fmtTime(g.lengthSec)} game` : ''} · source: ${esc(g.source)}${g.pairing ? ` · paired by ${esc(g.pairing)}` : ''}</div>
-    ${team.length ? `<p style="margin:0 0 8px">${team.join(' ')}</p>` : ''}
+    ${team.length ? `<p class="team-note">${team.join(' ')}</p>` : ''}
     <div class="detail-grid">${cols}</div>`;
 }
 

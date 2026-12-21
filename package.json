@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "ingest": "node scripts/ingest.mjs",
+    "icons": "node scripts/fetch-icons.mjs",
     "serve": "python3 -m http.server 8080"
   },
   "engines": { "node": ">=20" }
