@@ -7,42 +7,6 @@
   <meta name="description" content="Out-of-game TFT Double Up econ and decision puzzles.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/style.css">
-  <style>
-    .trainer-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 8px 0; }
-    #stats { grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 320px; }
-    #stats .v { font-size: 18px; }
-    .sc-head { display: flex; gap: 8px; align-items: center; font-size: 12px; }
-    .sc-title { margin: 6px 0 2px; font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--text); }
-    .sc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 8px 0; }
-    .tag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 4px; padding: 1px 6px; border: 1px solid var(--border); color: var(--text-2); }
-    .tag.core { background: var(--info-bg); }
-    .tag.hist { background: var(--warn-bg); color: var(--warn); }
-    .spare { background: var(--info-bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 8px 0 0; }
-    #actions { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 8px; margin: 12px 0; }
-    #actions button, #next { font: inherit; font-size: 15px; min-height: 48px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; padding: 8px 12px; }
-    #actions button:hover:not(:disabled), #next:hover { background: var(--surface-2); }
-    #actions button:disabled { opacity: 0.55; cursor: default; }
-    #actions button:focus-visible, #next:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    #send[aria-pressed="true"] { background: var(--info-bg); border-color: var(--accent); font-weight: 600; }
-    kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; color: var(--text-3); margin-left: 4px; }
-    #feedback { margin-top: 4px; }
-    .verdict { margin: 0 0 6px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); }
-    .verdict.best { border-left: 4px solid #2e8a3a; }
-    .verdict.ok { border-left: 4px solid var(--accent); }
-    .verdict.miss { border-left: 4px solid var(--warn); }
-    .why { margin: 6px 0; padding-left: 20px; }
-    .good { color: #2e8a3a; } .bad { color: var(--warn); }
-    .rule { background: var(--surface-2); border-radius: 6px; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
-    #next { width: 100%; margin-top: 8px; }
-    #reset { font: inherit; font-size: 12px; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 4px; }
-    @media (max-width: 560px) {
-      #actions { grid-template-columns: repeat(3, 1fr); }
-      #send { grid-column: 1 / -1; }
-      .sc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      button kbd { display: none; }
-    }
-  </style>
 </head>
 <body>
   <header class="site">
@@ -66,25 +30,26 @@
     </div>
     <p class="note" id="history-note"></p>
 
-    <div class="trainer-top">
-      <div class="tiles" id="stats" aria-live="polite"></div>
-      <button type="button" id="reset">Reset score</button>
-    </div>
+    <div class="tiles" id="stats" aria-live="polite"></div>
+    <p class="note"><span class="seg"><button type="button" id="reset">Reset score</button></span></p>
 
     <section class="card" aria-live="polite">
       <div id="scenario"></div>
-      <div id="actions" role="group" aria-label="Your decision">
-        <button type="button" data-a="roll">Roll<kbd>R</kbd></button>
-        <button type="button" data-a="level">Level<kbd>L</kbd></button>
-        <button type="button" data-a="save">Save<kbd>S</kbd></button>
-        <button type="button" id="send" aria-pressed="false" hidden>Send to partner<kbd>P</kbd></button>
+      <h2>Your call</h2>
+      <div class="tiles" id="actions" role="group" aria-label="Your decision">
+        <button type="button" class="tile" data-a="roll"><div class="k">Press R</div><div class="v">Roll</div><div class="d">Spend on rerolls</div></button>
+        <button type="button" class="tile" data-a="level"><div class="k">Press L</div><div class="v">Level</div><div class="d">Buy XP</div></button>
+        <button type="button" class="tile" data-a="save"><div class="k">Press S</div><div class="v">Save</div><div class="d">Hold for interest</div></button>
+        <button type="button" class="tile" id="send" aria-pressed="false" hidden><div class="k">Press P (toggle)</div><div class="v">Send</div><div class="d"></div></button>
       </div>
       <div id="feedback" hidden></div>
-      <button type="button" id="next" hidden>Next scenario<kbd>N</kbd></button>
+      <div class="tiles" id="next-row" hidden>
+        <button type="button" class="tile" id="next"><div class="k">Press N or Enter</div><div class="v">Next scenario</div></button>
+      </div>
     </section>
 
-    <p class="note">Keys: <kbd>R</kbd> roll, <kbd>L</kbd> level, <kbd>S</kbd> save, <kbd>P</kbd> toggle send (before answering), <kbd>N</kbd> or Enter for the next one. Scoring: 10 for the best play, 5 for an acceptable one, +3 for the right send call. Score and streak stay in this browser only.</p>
-    <p class="note">The rules are standard econ heuristics (interest at 10/20/30/40/50, the 4-5-6-7-8 level curve, HP roll-down thresholds), not a solver. "From your games" spots are rebuilt from final post-game states, so their HP and gold are estimates.</p>
+    <p class="note">Keys: R roll, L level, S save, P toggle send (before answering), N or Enter for the next one. Scoring: 10 for the best play, 5 for an acceptable one, +3 for the right send call. Score and streak stay in this browser only.</p>
+    <p class="note">The rules are standard econ heuristics (interest at 10/20/30/40/50, the 4-5-6-7-8 level curve, HP roll-down thresholds), not a solver. Double Up teams share one HP pool, so scenarios give team HP. "From your games" spots are rebuilt from final post-game states, so their team HP and gold are estimates.</p>
   </main>
 
   <footer class="site">

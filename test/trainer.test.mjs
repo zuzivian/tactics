@@ -10,8 +10,8 @@ const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url))
 const core = json('data/scenarios.json').scenarios;
 
 const base = (o = {}) => ({
-  id: 't', phase: 'mid', title: 't', stage: '3-3', hp: 80, gold: 30, level: 6, levelCost: 36, line: 'standard',
-  board: 'ok', boardText: '', partner: { hp: 80, level: 6, state: 'stable' }, ...o,
+  id: 't', phase: 'mid', title: 't', stage: '3-3', teamHp: 80, gold: 30, level: 6, levelCost: 36, line: 'standard',
+  board: 'ok', units: [], teamHp: 80, partner: { level: 6, state: 'stable' }, ...o,
 });
 
 test('interest breakpoints at 10/20/30/40/50, capped at 5', () => {
@@ -33,10 +33,11 @@ test('standard level timings', () => {
   assert.equal(levelTarget(base({ stage: '4-2', line: 'reroll', rerollLevel: 6, rerollDone: true })), 8);
 });
 
-test('team HP is the lowest living teammate', () => {
-  assert.equal(teamHp(base({ hp: 70, partner: { hp: 18 } })), 18);
-  assert.equal(teamHp(base({ hp: 70, partner: { hp: 0 } })), 70);
-  assert.equal(teamHp(base({ hp: 30, partner: null })), 30);
+test('team HP: the shared Double Up pool, with min() of separate HPs only as a fallback', () => {
+  assert.equal(teamHp(base({ teamHp: 44 })), 44);
+  assert.equal(teamHp(base({ teamHp: undefined, hp: 70, partner: { hp: 18 } })), 18);
+  assert.equal(teamHp(base({ teamHp: undefined, hp: 70, partner: { hp: 0 } })), 70);
+  assert.equal(teamHp(base({ teamHp: undefined, hp: 30, partner: null })), 30);
 });
 
 test('3-2 on level 5 with gold: level to 6', () => {
@@ -54,38 +55,38 @@ test('4-1 on level 7: level to 8; roll is acceptable when the board is weak', ()
 });
 
 test('no level to 9 below 40 HP', () => {
-  const e = evaluate(base({ stage: '5-1', level: 8, levelCost: 60, gold: 70, hp: 35, board: 'weak' }));
+  const e = evaluate(base({ stage: '5-1', level: 8, levelCost: 60, gold: 70, teamHp: 35, board: 'weak' }));
   assert.equal(e.best, 'roll');
   assert.equal(e.rule, 'stabilize');
 });
 
 test('20 HP or less: roll, even with interest to protect', () => {
-  const e = evaluate(base({ hp: 20, gold: 50, level: 8, stage: '5-2', levelCost: 60 }));
+  const e = evaluate(base({ teamHp: 20, gold: 50, level: 8, stage: '5-2', levelCost: 60 }));
   assert.equal(e.rule, 'hp-critical');
   assert.equal(e.best, 'roll');
   // The partner's HP counts too.
-  assert.equal(evaluate(base({ hp: 90, partner: { hp: 12 } })).rule, 'hp-critical');
+  assert.equal(evaluate(base({ teamHp: undefined, hp: 90, partner: { hp: 12 } })).rule, 'hp-critical');
 });
 
 test('stage 4 roll-down at level 8 unless healthy and winning', () => {
-  assert.equal(evaluate(base({ stage: '4-2', level: 8, levelCost: 68, gold: 46, hp: 54 })).best, 'roll');
-  assert.equal(evaluate(base({ stage: '4-1', level: 8, levelCost: 68, gold: 44, hp: 82, board: 'strong' })).best, 'save');
-  assert.equal(evaluate(base({ stage: '4-1', level: 8, levelCost: 68, gold: 44, hp: 82, board: 'ok' })).best, 'roll');
+  assert.equal(evaluate(base({ stage: '4-2', level: 8, levelCost: 68, gold: 46, teamHp: 54 })).best, 'roll');
+  assert.equal(evaluate(base({ stage: '4-1', level: 8, levelCost: 68, gold: 44, teamHp: 82, board: 'strong' })).best, 'save');
+  assert.equal(evaluate(base({ stage: '4-1', level: 8, levelCost: 68, gold: 44, teamHp: 82, board: 'ok' })).best, 'roll');
 });
 
 test('reroll lines slow roll above 50 and roll deeper at 40 HP', () => {
   const r = { line: 'reroll', rerollLevel: 6, level: 6, stage: '3-5' };
   assert.equal(evaluate(base({ ...r, gold: 58 })).best, 'roll');
   assert.equal(evaluate(base({ ...r, gold: 44 })).best, 'save');
-  assert.equal(evaluate(base({ ...r, gold: 44, hp: 40 })).best, 'roll');
+  assert.equal(evaluate(base({ ...r, gold: 44, teamHp: 40 })).best, 'roll');
 });
 
 test('Double Up: stagger when the partner is rolling and the team is healthy', () => {
-  const e = evaluate(base({ partner: { hp: 60, state: 'rolling' }, gold: 34 }));
+  const e = evaluate(base({ partner: { state: 'rolling' }, gold: 34 }));
   assert.equal(e.rule, 'stagger');
   assert.equal(e.best, 'save');
   // Not when the team is low: stabilizing wins.
-  assert.equal(evaluate(base({ hp: 36, board: 'weak', partner: { hp: 60, state: 'rolling' } })).rule, 'stabilize');
+  assert.equal(evaluate(base({ teamHp: 36, board: 'weak', partner: { state: 'rolling' } })).rule, 'stabilize');
 });
 
 test('over 50 gold: push a level on a standard line', () => {
@@ -134,6 +135,10 @@ test('core set: 30 scenarios covering every phase, and the engine agrees with ea
     assert.deepEqual(e.alt, s.alt || [], `${s.id} alt`);
     assert.equal(e.send, s.send ?? null, `${s.id} send`);
     assert.ok(e.why.length > 0, `${s.id} has reasoning`);
+    assert.equal(typeof s.teamHp, 'number', `${s.id} uses shared team HP`);
+    assert.equal(s.hp, undefined, `${s.id} has no per-player HP`);
+    assert.equal(s.partner.hp, undefined, `${s.id} partner has no own HP`);
+    assert.ok(s.units.length >= 3 && s.units.every((u) => u.name && u.star && u.cost), `${s.id} units`);
     assert.ok(RULES[e.rule], `${s.id} rule text`);
   }
   for (const r of Object.keys(RULES).filter((k) => k !== 'send')) assert.ok(rulesHit.has(r), `core set exercises ${r}`);
@@ -147,6 +152,7 @@ test('scenarios from history: worst spots, labelled, and playable', () => {
   for (const s of hist) {
     assert.equal(s.source, 'history');
     assert.match(s.origin, /Rebuilt from .* estimate/);
+    assert.equal(typeof s.teamHp, 'number');
     assert.ok(stageIdx(s.stage));
     const e = evaluate(s);
     assert.ok(['roll', 'level', 'save'].includes(e.best));
@@ -170,5 +176,6 @@ test('history: a level-7 bleed-out becomes a level spot', () => {
   assert.equal(s.stage, '5-1');
   assert.equal(s.level, 7);
   assert.equal(s.partner.name, 'Allison');
-  assert.match(s.boardText, /Jinx 2★/);
+  assert.equal(s.teamHp, 32);
+  assert.deepEqual(s.units.map((u) => [u.name, u.star, u.cost]), [['Jinx', 2, 4]]);
 });
