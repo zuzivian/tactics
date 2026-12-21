@@ -97,7 +97,8 @@
     </ul>
     <h2>How it's simulated</h2>
     <ul class="note">
-      <li>Shop odds by level, pool copies per cost (30/25/18/10/9), XP costs, interest (1 per 10, max 5), streak gold and Double Up's shared, halved player damage. Sources are cited in <code>js/trainer-sim.js</code>; Riot doesn't publish one official table. <strong>Unverified:</strong> these are recent community figures, not yet checked against the current set's official values.</li>
+      <li>XP costs, base income, interest (1 per 10, max 5) and streak gold (3–4: +1, 5: +2, 6+: +3) follow the TFT wiki for Set 19, patch 19.2. Double Up damage is shared and halved. Sources are cited in <code>js/trainer-sim.js</code>.</li>
+      <li><strong>Unverified:</strong> shop odds by level and pool copies per cost (30/25/18/10/9) are recent community figures; official Set 19 values haven't been found yet.</li>
       <li>Every roll draws from the shared pool, and the six AI opponents (standard ×2, fast 8, reroll at 6, reroll at 7, loss streak) buy from it too. A fight is a coin flip weighted by the strength gap, with the weighting fitted to your own games.</li>
       <li>Your partner plays from their real habits: their level curve and how much gold they tend to keep while the team is low.</li>
       <li>No positioning effects, items or augments. Runs and placements stay in this browser only.</li>

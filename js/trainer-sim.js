@@ -10,10 +10,16 @@
 //     (tftsense.gg/study-hall/tft-champion-pool-and-odds), NoxuTFT
 //     (noxutft.com/tft-shop-odds). Level 9 row matches the "33% 4-cost, 15%
 //     5-cost" figure quoted for Set 19.
-//   - XP: 2 passive XP per round, 4 XP for 4 gold (NoxuTFT). Level 7->8 = 60 XP
-//     (Mobalytics leveling guide). 8->9 and 9->10 = 68 are not confirmed.
-//   - Interest 1 per 10 gold, max 5. Streak gold uses the long-standing
-//     2-3: +1, 4: +2, 5+: +3 table (assumption; Riot has tweaked it over sets).
+//   - XP (Set 19 "Prismatic Tour", live patch 19.2, 2026-12-15; 19.2 changed no
+//     XP, odds or pool): XP to reach levels 3-10 = 2/6/10/20/36/60/68/68, per
+//     https://wiki.leagueoflegends.com/en-us/TFT:Experience (page last edited
+//     Feb 2026, so possibly stale). 2 passive XP per round, 4 XP for 4 gold.
+//   - Gold (same patch), per https://wiki.leagueoflegends.com/en-us/TFT:Gold:
+//     base income 5, interest 1 per 10 gold held (max 5), win/loss streak
+//     3-4: +1, 5: +2, 6+: +3.
+//   - UNVERIFIED for Set 19: shop odds and pool sizes. The wiki page is empty and
+//     the 19.x patch notes don't list them; the values below are the community
+//     tables cited above until official figures are found.
 //   - Double Up: the team shares one health pool; player damage is the solo
 //     value halved, rounded down, minimum 1 (League of Legends Wiki, "TFT:Double
 //     Up"). Starting team HP 100 and the stage damage values below are
@@ -74,7 +80,7 @@ export const randomSeed = () => Math.random().toString(36).slice(2, 8);
 export const interest = (gold) => Math.min(5, Math.floor(Math.max(0, gold) / 10));
 export function streakGold(streak) {
   const n = Math.abs(streak || 0);
-  return n >= 5 ? 3 : n === 4 ? 2 : n >= 2 ? 1 : 0;
+  return n >= 6 ? 3 : n === 5 ? 2 : n >= 3 ? 1 : 0;
 }
 export function baseIncome(stage, round) {
   if (stage === 1) return round === 4 ? 3 : 2;
