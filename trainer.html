@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Econ trainer · Tactics</title>
-  <meta name="description" content="Out-of-game TFT Double Up econ and decision puzzles.">
+  <title>Econ run trainer · Tactics</title>
+  <meta name="description" content="Out-of-game Double Up econ run simulator.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -21,35 +21,56 @@
   </header>
 
   <main class="wrap">
-    <h1>Econ trainer</h1>
-    <p class="sub">Practice puzzles for between games: pick Roll, Level or Save (and whether to send a spare unit to your partner), then see the rule behind the answer. It never runs during a game.</p>
-    <div id="banner"></div>
+    <h1>Econ run trainer</h1>
+    <p class="sub">Play a whole Double Up game, decision by decision: each round, roll, buy XP, hold, or send a spare unit to your partner. Shops, pool, income and fights are simulated; at the end you see where you left a strong player's line. Practice between games only: it never runs during a real game.</p>
 
     <div class="controls">
-      <div class="seg" id="filter" role="group" aria-label="Scenario set"></div>
+      <div class="seg" id="as" role="group" aria-label="Who you play"></div>
+      <form id="seedform" class="seg">
+        <label class="sr" for="seed">Seed</label>
+        <input id="seed" name="seed" autocomplete="off" spellcheck="false" size="8" aria-label="Seed">
+        <button type="submit">Play seed</button>
+        <button type="button" id="newrun">New run</button>
+      </form>
     </div>
-    <p class="note" id="history-note"></p>
+    <p class="note" id="calib"></p>
 
-    <div class="tiles" id="stats" aria-live="polite"></div>
-    <p class="note"><span class="seg"><button type="button" id="reset">Reset score</button></span></p>
+    <section id="play" aria-label="Current round">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
 
-    <section class="card" aria-live="polite">
-      <div id="scenario"></div>
       <h2>Your call</h2>
-      <div class="tiles" id="actions" role="group" aria-label="Your decision">
-        <button type="button" class="tile" data-a="roll"><div class="k">Press R</div><div class="v">Roll</div><div class="d">Spend on rerolls</div></button>
-        <button type="button" class="tile" data-a="level"><div class="k">Press L</div><div class="v">Level</div><div class="d">Buy XP</div></button>
-        <button type="button" class="tile" data-a="save"><div class="k">Press S</div><div class="v">Save</div><div class="d">Hold for interest</div></button>
-        <button type="button" class="tile" id="send" aria-pressed="false" hidden><div class="k">Press P (toggle)</div><div class="v">Send</div><div class="d"></div></button>
+      <div class="tiles" id="actions" role="group" aria-label="Actions this round">
+        <button type="button" class="tile" id="roll"><div class="k">Press D</div><div class="v">Roll</div><div class="d">2 gold, new shop</div></button>
+        <button type="button" class="tile" id="xp"><div class="k">Press F</div><div class="v">Buy XP</div><div class="d">4 gold, 4 XP</div></button>
+        <button type="button" class="tile" id="send"><div class="k">Press S</div><div class="v">Send</div><div class="d"></div></button>
+        <button type="button" class="tile" id="end"><div class="k">Press E or Enter</div><div class="v">End round</div><div class="d">fight, then next round</div></button>
       </div>
-      <div id="feedback" hidden></div>
-      <div class="tiles" id="next-row" hidden>
-        <button type="button" class="tile" id="next"><div class="k">Press N or Enter</div><div class="v">Next scenario</div></button>
+      <p class="note" id="did" aria-live="polite"></p>
+
+      <div class="detail-grid">
+        <div class="pc-nat"><h4>Your board</h4><div id="board"></div>
+          <p class="chips">Shop (copies of what you hold and units for open slots are bought for you):</p><div id="shop"></div>
+        </div>
+        <div class="pc-allison"><h4>Partner</h4><div id="partner"></div></div>
       </div>
+
+      <h2>Last fights</h2>
+      <div id="log" aria-live="polite"></div>
+
+      <h2>Lobby</h2>
+      <div class="card scroll" id="lobby"></div>
+      <p class="note">Opponent styles (hover a name): standard ×2, fast 8, reroll at 6, reroll at 7, loss streak. They roll from the same shared pool as you.</p>
     </section>
 
-    <p class="note">Keys: R roll, L level, S save, P toggle send (before answering), N or Enter for the next one. Scoring: 10 for the best play, 5 for an acceptable one, +3 for the right send call. Score and streak stay in this browser only.</p>
-    <p class="note">The rules are standard econ heuristics (interest at 10/20/30/40/50, the 4-5-6-7-8 level curve, HP roll-down thresholds), not a solver. Double Up teams share one HP pool, so scenarios give team HP. "From your games" spots are rebuilt from final post-game states, so their team HP and gold are estimates.</p>
+    <section id="debrief" hidden aria-live="polite"></section>
+
+    <h2>How it's simulated</h2>
+    <ul class="note">
+      <li>Shop odds by level, pool copies per cost (30/25/18/10/9), XP costs, interest (1 per 10, max 5), streak gold and Double Up's shared, halved player damage. Sources are cited in <code>js/trainer-sim.js</code>; Riot doesn't publish one official table.</li>
+      <li>Every roll draws from the shared pool, and opponents buy from it too. Board strength comes from your level and the 2- and 3-stars you find. A fight is a coin flip weighted by the strength gap, with the weighting fitted to your own games.</li>
+      <li>Your partner plays from their real habits: their level curve and how much gold they tend to keep while the team is low.</li>
+      <li>No positioning, items or augments. Runs and placements stay in this browser only.</li>
+    </ul>
   </main>
 
   <footer class="site">
