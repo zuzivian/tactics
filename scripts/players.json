@@ -1,0 +1,7 @@
+{
+  "region": "americas",
+  "players": [
+    { "slug": "nat", "label": "Nat", "gameName": "zuzivian", "tagLine": "zuz" },
+    { "slug": "allison", "label": "Allison", "gameName": "teddygom29", "tagLine": "NA1" }
+  ]
+}
