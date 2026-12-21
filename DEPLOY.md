@@ -1,13 +1,13 @@
 # Deploy (Vercel)
 
-The site is plain static files: `index.html`, `css/`, `js/`, `data/`. There is no build step and nothing runs server-side.
+The site is plain static files: `index.html`, `css/`, `js/`, `data/`. The only build step fetches TFT icons from Riot's Data Dragon into `assets/tft/` (no key; failure-tolerant: a failed fetch still deploys, with initials-hex icons). Nothing runs server-side.
 
 ## One-time setup
 
 1. In Vercel, **Add New → Project**, import `zuzivian/tactics` (the GitHub repo is private; grant the Vercel GitHub app access to it).
 2. Settings for the project:
    - Framework preset: **Other**
-   - Build command: none (leave empty / override off)
+   - Build command: `npm run build` (icon fetch; set in `vercel.json`). Optional env `DDRAGON_VERSION` pins a Data Dragon version; default is the newest.
    - Install command: none
    - Output directory: `.` (repo root). `vercel.json` already sets these.
    - Production branch: **main**

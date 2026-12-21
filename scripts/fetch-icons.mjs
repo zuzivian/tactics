@@ -1,12 +1,16 @@
 #!/usr/bin/env node
-// Vendors the TFT icons the committed data actually uses, from Riot's official
-// Data Dragon (ddragon.leagueoflegends.com), into assets/tft/<kind>/<slug>.png and
-// writes assets/tft/manifest.js for js/ui.js. Fan-project use per Riot's "Legal
-// Jibber Jabber" policy; no other art sources. Needs network access; no API key.
+// Fetches the TFT icons the data uses from Riot's official Data Dragon
+// (ddragon.leagueoflegends.com) into assets/tft/<kind>/<slug>.png and writes
+// assets/tft/manifest.js for js/ui.js. Runs as the Vercel build (vercel.json
+// buildCommand); assets/tft/ is gitignored, so no Riot art is committed.
+// Fan-project use per Riot's "Legal Jibber Jabber" policy; no other art sources.
+// No API key. Any failure leaves an empty manifest and exits 0, so the deploy
+// still succeeds and the UI shows initials hexes.
 //
-//   node scripts/fetch-icons.mjs              # latest Data Dragon version
-//   node scripts/fetch-icons.mjs --version 15.24.1
-//   node scripts/fetch-icons.mjs --dry-run    # print matches, write nothing
+//   npm run build                              # latest version from versions.json
+//   DDRAGON_VERSION=15.24.1 npm run build      # pin a version
+//   node scripts/fetch-icons.mjs --strict      # exit 1 on failure (local use)
+//   node scripts/fetch-icons.mjs --dry-run     # print matches, write nothing
 //
 // The data stores display names ("Infinity Edge", "Kog Maw"), not Riot ids, so
 // names are matched to Data Dragon entries by slug (lowercase a-z0-9) of both the
@@ -84,44 +88,83 @@ export function manifestSource(version, matched) {
     + `export const VERSION = ${JSON.stringify(version ?? null)};\nexport const ICONS = ${JSON.stringify(icons, null, 1)};\n`;
 }
 
-async function getJson(url) {
-  const r = await fetch(url);
+const TIMEOUT_MS = 15000;
+
+async function getJson(fetchImpl, url) {
+  const r = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   return r.json();
 }
 
-async function main(argv) {
-  const dry = argv.includes('--dry-run');
-  const vi = argv.indexOf('--version');
-  const version = vi >= 0 ? argv[vi + 1] : (await getJson(`${DD}/api/versions.json`))[0];
-  const docs = ['data/games.json', 'data/sample-games.json']
-    .map((f) => new URL(f, ROOT))
-    .filter((u) => existsSync(u))
-    .map((u) => JSON.parse(readFileSync(u, 'utf8')));
-  const wanted = collectNames(docs);
-  const indexes = {};
-  for (const [kind, { file }] of Object.entries(KINDS)) {
-    indexes[kind] = buildIndex(kind, await getJson(`${DD}/cdn/${version}/data/en_US/${file}.json`));
-  }
-  const { matched, missing } = plan(wanted, indexes);
-  for (const kind of Object.keys(KINDS)) {
-    console.error(`${kind}: ${Object.keys(matched[kind]).length} matched, ${missing[kind].length} missing${missing[kind].length ? ` (${missing[kind].join(', ')})` : ''}`);
-  }
-  if (dry) return;
-  for (const [kind, m] of Object.entries(matched)) {
-    const dir = new URL(`assets/tft/${kind}/`, ROOT);
-    mkdirSync(dir, { recursive: true });
-    for (const [k, e] of Object.entries(m)) {
-      const url = `${DD}/cdn/${version}/img/${e.image.group}/${e.image.full}`;
-      const r = await fetch(url);
-      if (!r.ok) { console.error(`skip ${kind}/${k}: ${r.status}`); delete m[k]; continue; }
-      writeFileSync(new URL(`${k}.png`, dir), Buffer.from(await r.arrayBuffer()));
+const EMPTY = () => Object.fromEntries(Object.keys(KINDS).map((k) => [k, {}]));
+
+/**
+ * Fetch icons and write assets/tft/ under `root`. Never throws: on any failure it
+ * writes an empty manifest (UI falls back to initials hexes) and returns ok:false,
+ * so a Vercel build still succeeds.
+ * @returns {Promise<{ok:boolean, version:string|null, count:number, error?:string}>}
+ */
+export async function fetchIcons({ root = ROOT, version: pinned = process.env.DDRAGON_VERSION, fetchImpl = globalThis.fetch, log = console.error } = {}) {
+  const outDir = new URL('assets/tft/', root);
+  const writeManifest = (version, matched) => {
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(new URL('manifest.js', outDir), manifestSource(version, matched));
+  };
+  let version = null;
+  try {
+    // Pin one Data Dragon version for the whole build (latest unless DDRAGON_VERSION/--version is set).
+    version = pinned || (await getJson(fetchImpl, `${DD}/api/versions.json`))[0];
+    if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(String(version))) throw new Error(`bad Data Dragon version ${version}`);
+    const docs = ['data/games.json', 'data/sample-games.json']
+      .map((f) => new URL(f, root))
+      .filter((u) => existsSync(u))
+      .map((u) => JSON.parse(readFileSync(u, 'utf8')));
+    const wanted = collectNames(docs);
+    const indexes = {};
+    for (const [kind, { file }] of Object.entries(KINDS)) {
+      indexes[kind] = buildIndex(kind, await getJson(fetchImpl, `${DD}/cdn/${version}/data/en_US/${file}.json`));
     }
+    const { matched, missing } = plan(wanted, indexes);
+    let count = 0;
+    for (const [kind, m] of Object.entries(matched)) {
+      const dir = new URL(`${kind}/`, outDir);
+      mkdirSync(dir, { recursive: true });
+      for (const [k, e] of Object.entries(m)) {
+        try {
+          const r = await fetchImpl(`${DD}/cdn/${version}/img/${e.image.group}/${e.image.full}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+          if (!r.ok) throw new Error(String(r.status));
+          writeFileSync(new URL(`${k}.png`, dir), Buffer.from(await r.arrayBuffer()));
+          count++;
+        } catch (err) { log(`skip ${kind}/${k}: ${err.message}`); delete m[k]; }
+      }
+      log(`${kind}: ${Object.keys(m).length} icons${missing[kind].length ? `, no match for ${missing[kind].join(', ')}` : ''}`);
+    }
+    writeManifest(version, matched);
+    log(`wrote assets/tft (Data Dragon ${version}, ${count} icons)`);
+    return { ok: true, version, count };
+  } catch (err) {
+    log(`icon fetch failed (${err.message}); UI will use initials fallback`);
+    try { writeManifest(null, EMPTY()); } catch (e2) { log(`could not write manifest: ${e2.message}`); }
+    return { ok: false, version: null, count: 0, error: err.message };
   }
-  writeFileSync(new URL('assets/tft/manifest.js', ROOT), manifestSource(version, matched));
-  console.error(`wrote assets/tft/manifest.js (Data Dragon ${version})`);
+}
+
+async function main(argv) {
+  const vi = argv.indexOf('--version');
+  if (argv.includes('--dry-run')) {
+    const version = vi >= 0 ? argv[vi + 1] : (await getJson(fetch, `${DD}/api/versions.json`))[0];
+    const docs = ['data/games.json', 'data/sample-games.json'].map((f) => new URL(f, ROOT)).filter((u) => existsSync(u)).map((u) => JSON.parse(readFileSync(u, 'utf8')));
+    const indexes = {};
+    for (const [kind, { file }] of Object.entries(KINDS)) indexes[kind] = buildIndex(kind, await getJson(fetch, `${DD}/cdn/${version}/data/en_US/${file}.json`));
+    const { matched, missing } = plan(collectNames(docs), indexes);
+    for (const k of Object.keys(KINDS)) console.error(`${k}: ${Object.keys(matched[k]).length} matched, missing: ${missing[k].join(', ') || 'none'}`);
+    return;
+  }
+  const res = await fetchIcons({ version: vi >= 0 ? argv[vi + 1] : undefined });
+  // --strict for local use: fail loudly. Default (Vercel build) always exits 0.
+  if (!res.ok && argv.includes('--strict')) process.exit(1);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
+  main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(process.argv.includes('--strict') ? 1 : 0); });
 }
