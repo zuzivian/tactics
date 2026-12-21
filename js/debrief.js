@@ -1,5 +1,6 @@
 import {
   VIEWS, filterGames, habits, gameFacts, outcome, outcomesBy, trend, summary, scaleMax, fmtTime, LEVEL_CURVE,
+  goldDiscipline, GOLD_WASTE,
 } from './analysis.js';
 import * as ui from './ui.js';
 
@@ -60,6 +61,7 @@ function render() {
   seg($('#view'), Object.entries(VIEWS).map(([k, v]) => [k, v.label]), state.view, (k) => { state.view = k; render(); });
   $('#count').textContent = `${games.length} game${games.length === 1 ? '' : 's'}`;
 
+  renderGold(games, slugs, players);
   renderTiles(games, players);
   renderHabits(games, players);
   renderTrend(games, slugs, players);
@@ -69,6 +71,82 @@ function render() {
   seg($('#oc-kind'), [['traits', 'Traits'], ['augments', 'Augments'], ['units', 'Item carriers']], state.ocKind, (k) => { state.ocKind = k; render(); });
   renderOutcomes(games);
   renderGames(games, players);
+}
+
+function renderGold(games, slugs, players) {
+  const gd = goldDiscipline(games, slugs);
+  const live = slugs.filter((s) => gd[s].n);
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  $('#gold-tiles').innerHTML = live.length
+    ? live.map((s) => {
+      const r = gd[s];
+      const name = esc(players[s].label);
+      const cmp = r.wastedAvg != null && r.cleanAvg != null
+        ? `avg place ${r.wastedAvg.toFixed(1)} when holding ${GOLD_WASTE}+ vs ${r.cleanAvg.toFixed(1)} when spent`
+        : '';
+      return `<div class="tile"><div class="k"><span class="swatch sw-${esc(s)}"></span>${name}: out with ${GOLD_WASTE}+ gold</div><div class="v">${r.wasted}/${r.n}</div><div class="d">${pct(r.wasted, r.n)}% of eliminations · ${r.big} times 30+</div></div>`
+        + `<div class="tile"><div class="k">${name}: median gold at elimination</div><div class="v">${r.median ?? '—'}</div><div class="d">${r.total.toLocaleString()} gold unspent in total${cmp ? ` · ${esc(cmp)}` : ''}</div></div>`;
+    }).join('')
+    : '<p class="note">No eliminations with gold data in this view (lolchess rows have no gold).</p>';
+
+  // strip chart: gold at elimination per game
+  const box = $('#gold-chart');
+  box.innerHTML = '';
+  legend('#gold-legend', live.map((s) => [`sw-${s}`, players[s].label]));
+  const pts = live.flatMap((s) => gd[s].points.map((p) => ({ ...p, s })));
+  if (pts.length) {
+    // size to the container so labels stay legible on phones
+    const W = Math.max(320, box.clientWidth || 1000); const H = W < 600 ? 220 : 200; const m = { l: 30, r: 10, t: 8, b: 20 };
+    const times = [...new Set(pts.map((p) => p.t))].sort((a, b) => a - b);
+    const idx = new Map(times.map((t, i) => [t, i]));
+    const n = Math.max(1, times.length - 1);
+    const maxG = Math.max(GOLD_WASTE * 2, ...pts.map((p) => p.gold));
+    const X = (t) => m.l + (idx.get(t) / n) * (W - m.l - m.r);
+    const Y = (gv) => H - m.b - (gv / maxG) * (H - m.t - m.b);
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Gold left at elimination per game' }, box);
+    const step = maxG > 60 ? 20 : 10;
+    for (let gv = 0; gv <= maxG; gv += step) {
+      el('line', { x1: m.l, x2: W - m.r, y1: Y(gv), y2: Y(gv), class: 'gridline' }, svg);
+      el('text', { x: m.l - 6, y: Y(gv) + 4, 'text-anchor': 'end' }, svg).textContent = gv;
+    }
+    for (let i = 0; i <= 4; i++) {
+      const t = times[Math.round((n * i) / 4)];
+      el('text', { x: X(t), y: H - 4, 'text-anchor': i === 0 ? 'start' : i === 4 ? 'end' : 'middle' }, svg).textContent = `${new Date(t).toLocaleDateString(undefined, { month: 'short' })} '${String(new Date(t).getFullYear()).slice(2)}`;
+    }
+    el('line', { x1: m.l, x2: W - m.r, y1: Y(GOLD_WASTE), y2: Y(GOLD_WASTE), stroke: 'var(--warn)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+    el('text', { x: m.l + 4, y: Y(GOLD_WASTE) - 4, 'text-anchor': 'start', fill: 'var(--warn)' }, svg).textContent = `${GOLD_WASTE} gold`;
+    const tip = tooltip(box);
+    for (const p of pts) {
+      const off = live.length > 1 ? (p.s === live[0] ? -2 : 2) : 0;
+      const c = el('circle', { cx: X(p.t) + off, cy: Y(p.gold), r: p.gold >= GOLD_WASTE ? 4 : 3, fill: `var(--${p.s})`, 'fill-opacity': p.gold >= GOLD_WASTE ? 0.9 : 0.45, stroke: 'var(--surface)', 'stroke-width': 1, tabindex: 0, style: 'cursor:pointer' }, svg);
+      const show = () => {
+        const r = svg.getBoundingClientRect();
+        tip.show(`<strong>${esc(players[p.s].label)}</strong> · ${fmtDate(p.t)}<br>${p.gold} gold left · out ${esc(p.stage ?? '—')}<br>Placed ${p.outcome} of ${p.max}`,
+          ((X(p.t) + off) / W) * r.width, (Y(p.gold) / H) * r.height);
+      };
+      c.addEventListener('pointerenter', show);
+      c.addEventListener('focus', show);
+      c.addEventListener('pointerleave', () => tip.hide());
+      c.addEventListener('blur', () => tip.hide());
+      c.addEventListener('click', () => gotoGame(p.id));
+    }
+  }
+
+  // tables by set and by stage at elimination
+  const table = (title, keyName, rowsOf, fmtKey) => {
+    const keys = [...new Set(live.flatMap((s) => rowsOf(gd[s]).map((r) => r.key)))];
+    const order = rowsOf(gd[live[0]] || { bySet: [], byStage: [] }).map((r) => r.key);
+    keys.sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+    if (!keys.length) return '';
+    const head = `<tr><th>${keyName}</th>${live.map((s) => `<th class="num"><span class="swatch sw-${esc(s)}"></span>${esc(players[s].label)} median</th><th class="num">${GOLD_WASTE}+ gold</th>`).join('')}</tr>`;
+    const body = keys.map((k) => `<tr><td>${esc(fmtKey(k))}</td>${live.map((s) => {
+      const r = rowsOf(gd[s]).find((x) => x.key === k);
+      return r ? `<td class="num">${r.median}</td><td class="num">${r.wasted}/${r.n}</td>` : '<td class="num muted">—</td><td class="num muted">—</td>';
+    }).join('')}</tr>`).join('');
+    return `<h3 style="margin:0 0 4px">${title}</h3><table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  };
+  $('#gold-by-set').innerHTML = table('By set', 'Set', (r) => r.bySet, (k) => `Set ${k}`);
+  $('#gold-by-stage').innerHTML = table('By stage you went out', 'Stage', (r) => r.byStage, (k) => `Stage ${k}`);
 }
 
 function renderTiles(games, players) {

@@ -120,3 +120,29 @@ test('good findings: levels fine and contesting harmless', () => {
   assert.match(c.text, /2\.6, vs 2\.8/);
   assert.equal(hs.at(-1).level, 'good'); // good findings sort last
 });
+
+test('goldDiscipline: per player, by set and stage, survivors excluded', async () => {
+  const { goldDiscipline, stageBucket } = await import('../js/analysis.js');
+  const g = (team, set, nat, ali) => ({ ...duo(team, nat, ali), set });
+  const games = [
+    g(1, 15, { goldLeft: 50, stage: '6-1' }, { goldLeft: 40, stage: '6-1' }), // winners: ignored
+    g(4, 15, { goldLeft: 34, stage: '4-5' }, { goldLeft: 2, stage: '4-5' }),
+    g(3, 15, { goldLeft: 12, stage: '5-2' }, { goldLeft: 0, stage: '5-2' }),
+    g(2, 16, { goldLeft: 4, stage: '6-3' }, { goldLeft: 18, stage: '6-3' }),
+    g(3, 16, { goldLeft: 0, stage: '3-5' }, { goldLeft: null, stage: '3-5' }),
+  ];
+  const r = goldDiscipline(games, ['nat', 'allison']);
+  assert.equal(r.nat.n, 4);
+  assert.equal(r.nat.wasted, 2);
+  assert.equal(r.nat.big, 1);
+  assert.equal(r.nat.median, 8);
+  assert.equal(r.nat.total, 50);
+  assert.deepEqual(r.nat.bySet.map((x) => [x.key, x.n, x.wasted]), [[16, 2, 0], [15, 2, 2]]);
+  assert.deepEqual(r.nat.byStage.map((x) => x.key), ['≤3', '4', '5', '6+']);
+  assert.equal(r.nat.wastedAvg, 3.5);
+  assert.equal(r.nat.cleanAvg, 2.5);
+  assert.equal(r.allison.n, 3); // null gold skipped
+  assert.equal(stageBucket('2-7'), '≤3');
+  assert.equal(stageBucket('7-1'), '6+');
+  assert.equal(stageBucket(null), null);
+});
