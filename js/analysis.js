@@ -293,3 +293,85 @@ export function habits(games, players) {
   const rank = { warn: 0, info: 1, good: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level] || b.k / b.n - a.k / a.n);
 }
+
+// ---------- Gold discipline ----------
+// Gold left when a player is eliminated is pure waste: it can't be spent after
+// the game ends. Only games the player didn't survive count.
+export const GOLD_WASTE = 10;
+
+const median = (xs) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+export function stageBucket(stage) {
+  const s = stage ? Number(String(stage).split('-')[0]) : null;
+  if (s == null || Number.isNaN(s)) return null;
+  if (s <= 3) return '≤3';
+  if (s >= 6) return '6+';
+  return String(s);
+}
+const BUCKET_ORDER = ['≤3', '4', '5', '6+'];
+
+function goldRows(points, keyOf, order) {
+  const groups = new Map();
+  for (const p of points) {
+    const k = keyOf(p);
+    if (k == null) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
+  }
+  const keys = [...groups.keys()].sort(order);
+  return keys.map((k) => {
+    const ps = groups.get(k);
+    const golds = ps.map((p) => p.gold);
+    return {
+      key: k,
+      n: ps.length,
+      median: median(golds),
+      wasted: ps.filter((p) => p.gold >= GOLD_WASTE).length,
+      total: golds.reduce((a, b) => a + b, 0),
+    };
+  });
+}
+
+/**
+ * Per-player gold-left-at-elimination stats.
+ * @returns {Record<string, {n:number, wasted:number, big:number, median:number|null, total:number,
+ *   points:{id:string,t:number,gold:number,stage:string,set:number,outcome:number,max:number}[],
+ *   bySet:object[], byStage:object[], cleanAvg:number|null, wastedAvg:number|null}>}
+ */
+export function goldDiscipline(games, slugs) {
+  const out = {};
+  for (const s of slugs) {
+    const points = [];
+    for (const g of games) {
+      const p = g.players[s];
+      if (!p || p.goldLeft == null) continue;
+      const o = outcome(g, s);
+      if (o === 1) continue; // survived: leftover gold didn't cost anything
+      points.push({ id: g.id, t: g.datetime, gold: p.goldLeft, stage: p.stage, set: g.set, outcome: o, max: scaleMax(g), mode: g.mode });
+    }
+    points.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+    const golds = points.map((p) => p.gold);
+    const wastedPts = points.filter((p) => p.gold >= GOLD_WASTE);
+    const cleanPts = points.filter((p) => p.gold < GOLD_WASTE);
+    // compare outcomes on a 0..1 scale so mixed modes don't skew it
+    const rel = (ps) => (ps.length ? round1(mean(ps.map((p) => p.outcome))) : null);
+    out[s] = {
+      n: points.length,
+      wasted: wastedPts.length,
+      big: points.filter((p) => p.gold >= 30).length,
+      median: median(golds),
+      total: golds.reduce((a, b) => a + b, 0),
+      points,
+      bySet: goldRows(points, (p) => p.set, (a, b) => b - a),
+      byStage: goldRows(points, (p) => stageBucket(p.stage), (a, b) => BUCKET_ORDER.indexOf(a) - BUCKET_ORDER.indexOf(b)),
+      wastedAvg: rel(wastedPts),
+      cleanAvg: rel(cleanPts),
+    };
+  }
+  return out;
+}
