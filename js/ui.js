@@ -1,9 +1,12 @@
 // Shared TFT rendering helpers: unit hex portraits, item icons, trait badges,
 // augments and placement badges. Returns HTML strings; pair with css/style.css.
-// Icons come from assets/tft (vendored by scripts/fetch-icons.mjs); anything
+// Icons come from assets/tft (fetched at build by scripts/fetch-icons.mjs); anything
 // missing renders as a coloured hex with initials. Colour is never the only
 // signal: every badge also carries text (cost, tier pips, ordinal, labels).
-import { ICONS } from '../assets/tft/manifest.js';
+// assets/tft/ is generated at deploy time (gitignored). If it's absent (local dev,
+// or the build's icon fetch failed) every icon uses the initials fallback.
+let ICONS = {};
+try { ({ ICONS } = await import('../assets/tft/manifest.js')); } catch { /* no icons: fallback */ }
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

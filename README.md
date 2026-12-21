@@ -19,7 +19,7 @@ js/analysis.js            rules-based stats + habits (shared by page and tests)
 js/debrief.js             page rendering
 js/plan.js                pre-game comp pairs, contest check and duo habits (pure functions + page)
 js/ui.js                  shared TFT rendering: unit hexes, items, trait badges, augments, placements
-scripts/fetch-icons.mjs   vendors Data Dragon icons used by the data into assets/tft (npm run icons)
+scripts/fetch-icons.mjs   Vercel build step: fetches the Data Dragon icons the data uses into assets/tft (gitignored)
 ```
 
 Double Up games are identified by `tft_game_type: "pairs"` (or queue 1160/1150). Partners are paired by the undocumented `partner_group_id`; when absent, both players are treated as a team if their team placement (`ceil(placement/2)`) matches.
@@ -28,7 +28,7 @@ Double Up games are identified by `tft_game_type: "pairs"` (or queue 1160/1150).
 
 Hextech navy/teal with gold accents (`css/style.css`). Unit cost colours (1 gray, 2 green, 3 blue, 4 purple, 5 gold), trait tiers (bronze, silver, gold, prismatic, also shown as ◆ pips), placements (1st gold, top half teal, bottom half red, always with the ordinal). Contested duo units get a striped ring, ⚔ badge and orange name. Text contrast ≥ 4.5:1.
 
-Icons come from Riot's Data Dragon via `npm run icons` (needs network, no key) and are committed under `assets/tft/`; missing ones fall back to a coloured hex with initials. Re-run it after new games or a new set.
+Icons come from Riot's Data Dragon at deploy time: Vercel's build (`npm run build`) pins the newest version from `versions.json` (or `DDRAGON_VERSION`), downloads only the champion, item, trait and augment icons named in the data into `assets/tft/`, and records the version in `assets/tft/manifest.js`. Nothing from Data Dragon is committed. If the fetch fails the build still succeeds and every icon falls back to a coloured hex with initials, which is also what local dev shows unless you run `npm run icons`.
 
 ## Data schema
 

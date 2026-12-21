@@ -5,3 +5,5 @@ node_modules/
 *.log
 .DS_Store
 .vercel
+# Riot Data Dragon icons: fetched at deploy (npm run build), never committed
+assets/tft/
