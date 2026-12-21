@@ -1,5 +1,7 @@
 # Only the static site is deployed.
-scripts/
+scripts/*
+!scripts/fetch-icons.mjs
+!scripts/lib/
 test/
 data/raw/
 .github/
