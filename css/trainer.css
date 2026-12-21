@@ -46,6 +46,7 @@
 .stars { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 10px; line-height: 1; color: #e6edf5; text-shadow: 0 1px 2px #000; z-index: 2; letter-spacing: -1px; pointer-events: none; }
 .stars.s3 { color: var(--gold-hi); }
 .tc1 { --uc: var(--c1); } .tc2 { --uc: var(--c2); } .tc3 { --uc: var(--c3); } .tc4 { --uc: var(--c4); } .tc5 { --uc: var(--c5); }
+.tc7 { --uc: var(--gold-hi); }
 .sel .tok { box-shadow: none; outline: none; }
 .cell.sel, .slot.sel { background: rgb(240 210 140 / 0.45); }
 
