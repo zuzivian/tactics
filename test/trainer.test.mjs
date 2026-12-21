@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  SHOP_ODDS, POOL_COPIES, XP_TO_NEXT, makeRng, hashSeed, interest, streakGold, baseIncome, addXp, goldToLevel,
+  SHOP_ODDS, POOL_COPIES, XP_TO_NEXT, unlockSevens, PVP_WIN_GOLD, DISTINCT, makeRng, hashSeed, interest, streakGold, baseIncome, addXp, goldToLevel,
   buildSchedule, makePool, drawShop, starOf, unitPower, strength, newGame, startRound, endRound, roll, buyXp,
   autoplay, debrief, calibrate, habitsFor, rosterFromGames, usableGames, strongPlan, previewPlan, actionOf,
   sendSpare, spareFor, you, partnerOf, DEFAULT_ROSTER, START_HP, cleanName,
@@ -44,8 +44,8 @@ test('interest: 1 per 10 gold, capped at 5', () => {
   assert.deepEqual([0, 9, 10, 19, 20, 49, 50, 99].map(interest), [0, 0, 1, 1, 2, 4, 5, 5]);
 });
 
-test('streak gold (Set 19, TFT:Gold): 3-4 +1, 5 +2, 6+ +3, either direction', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 9, -2, -3, -5, -7].map(streakGold), [0, 0, 0, 1, 1, 2, 3, 3, 0, 1, 2, 3]);
+test('streak gold (Set 19, patch 19.2): 2-4 +1, 5 +2, 6+ +3, either direction', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 9, -2, -4, -5, -7].map(streakGold), [0, 0, 1, 1, 1, 2, 3, 3, 1, 1, 2, 3]);
 });
 
 test('XP to reach levels 3-10 matches TFT:Experience: 2/6/10/20/36/60/68/68', () => {
@@ -94,7 +94,7 @@ test('shop odds rows sum to 1 and tiers open by level', () => {
   assert.equal(SHOP_ODDS[4][3], 0);
   assert.equal(SHOP_ODDS[6][4], 0);
   assert.ok(SHOP_ODDS[8][3] > SHOP_ODDS[7][3]);
-  assert.deepEqual(POOL_COPIES, { 1: 30, 2: 25, 3: 18, 4: 10, 5: 9 });
+  assert.deepEqual(POOL_COPIES, { 1: 30, 2: 25, 3: 18, 4: 10, 5: 9, 7: 9 });
 });
 
 test('drawn shops follow the level odds', () => {
@@ -628,4 +628,81 @@ test('set pin: fallback roster uses set 19 games only', () => {
   const r = fallbackRoster([g(19, 'Keep'), g(20, 'Drop'), g(19, 'Keep2'), { ...g(19, 'Rev'), mode: 'revival' }]);
   assert.deepEqual(r.champions.map((c) => c.name).sort(), ['Keep', 'Keep2']);
   assert.equal(r.set, 19);
+});
+
+// ---- Set 19 verified values (patch 19.2) ----
+
+test('shop odds: the verified Set 19 table, row by row', () => {
+  const pct = (l) => SHOP_ODDS[l].map((p) => Math.round(p * 100));
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(pct), [
+    [100, 0, 0, 0, 0], [100, 0, 0, 0, 0], [75, 25, 0, 0, 0], [55, 30, 15, 0, 0], [45, 33, 20, 2, 0],
+    [30, 40, 25, 5, 0], [16, 30, 43, 10, 1], [15, 20, 32, 30, 3], [10, 17, 25, 33, 15], [5, 10, 20, 40, 25],
+  ]);
+  assert.deepEqual(DISTINCT, { 1: 15, 2: 18, 3: 16, 4: 22, 5: 19, 7: 4 });
+});
+
+test('level 7 shops follow the new 16/30/43/10/1 row', () => {
+  const rng = makeRng('lvl7');
+  const pool = makePool(DEFAULT_ROSTER);
+  const counts = [0, 0, 0, 0, 0];
+  const N = 8000;
+  for (let i = 0; i < N; i++) for (const u of drawShop(7, pool, DEFAULT_ROSTER, rng)) counts[u.cost - 1] += 1;
+  [0.16, 0.30, 0.43, 0.10, 0.01].forEach((p, i) => assert.ok(Math.abs(counts[i] / (N * 5) - p) < 0.012, `cost ${i + 1}: ${counts[i] / (N * 5)}`));
+});
+
+const SEVENS = [...DEFAULT_ROSTER, { name: 'Seven A', cost: 7 }, { name: 'Seven B', cost: 7 }];
+
+test('7-costs: in the pool with 9 copies, never shopped while locked', () => {
+  const pool = makePool(SEVENS);
+  assert.equal(pool.get('Seven A'), 9);
+  const rng = makeRng('locked');
+  for (let i = 0; i < 2000; i++) for (const u of drawShop(10, pool, SEVENS, rng)) assert.notEqual(u.cost, 7);
+});
+
+test('7-costs: once unlocked they roll in the 5-cost column, weighted by copies', () => {
+  const pool = makePool(SEVENS);
+  const rng = makeRng('unlocked');
+  let fiveCol = 0;
+  let sevens = 0;
+  let all = 0;
+  for (let i = 0; i < 6000; i++) {
+    for (const u of drawShop(10, pool, SEVENS, rng, { sevens: true })) {
+      all++;
+      if (u.cost === 5 || u.cost === 7) fiveCol++;
+      if (u.cost === 7) sevens++;
+    }
+  }
+  assert.ok(Math.abs(fiveCol / all - 0.25) < 0.015, `5-cost column ${fiveCol / all}`); // the column's odds don't change
+  const fives = DEFAULT_ROSTER.filter((u) => u.cost === 5).length;
+  const expected = (2 * 9) / (2 * 9 + fives * 9);
+  assert.ok(Math.abs(sevens / fiveCol - expected) < 0.03, `7s within column ${sevens / fiveCol} vs ${expected}`);
+  // Nothing at level 4 can reach the 5-cost column, unlocked or not.
+  for (let i = 0; i < 500; i++) for (const u of drawShop(4, pool, SEVENS, rng, { sevens: true })) assert.ok(u.cost <= 3);
+});
+
+test('7-costs: unlock is per player and flows through rolls', () => {
+  const g = newGame({ seed: 'seven', roster: SEVENS });
+  const me = you(g);
+  me.level = 10;
+  me.gold = 1000;
+  for (let i = 0; i < 200; i++) roll(me, g);
+  assert.ok(!me.shop.some((u) => u?.cost === 7));
+  unlockSevens(me);
+  let seen = false;
+  for (let i = 0; i < 300 && !seen; i++) { roll(me, g); seen = me.shop.some((u) => u?.cost === 7); }
+  assert.ok(seen, 'a 7-cost shows up after unlocking');
+  assert.ok(!partnerOf(g).unlocked7);
+});
+
+test('PvP wins pay +1 gold on top of income', () => {
+  assert.equal(PVP_WIN_GOLD, 1);
+  const g = newGame({ seed: 'pvpgold' });
+  while (startRound(g)?.kind !== 'pvp') endRound(g);
+  const golds = g.players.map((p) => p.gold);
+  endRound(g);
+  const winners = new Set(g.log.filter((r) => !r.ghost || r.winner === r.a).map((r) => r.winner));
+  for (const [i, p] of g.players.entries()) {
+    if (winners.has(p.id)) assert.equal(p.gold, golds[i] + 1, p.id);
+  }
+  assert.ok(winners.size > 0);
 });

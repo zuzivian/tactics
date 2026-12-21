@@ -3,23 +3,22 @@
 // clone: boards are abstracted to "strength" and fights to a probability.
 // Nothing here reads or reacts to a real game in progress.
 //
-// Mechanics and their sources. Riot does not publish one official table; these
-// are the community tables for recent sets (18/19), checked Dec 2026:
-//   - Shop odds, pool copies per cost: MetaTFT "Shop Odds, Level Chances & Pool
-//     Sizes" (metatft.com/tables/shop-odds), TFTSense "TFT Champion Pool"
-//     (tftsense.gg/study-hall/tft-champion-pool-and-odds), NoxuTFT
-//     (noxutft.com/tft-shop-odds). Level 9 row matches the "33% 4-cost, 15%
-//     5-cost" figure quoted for Set 19.
-//   - XP (Set 19 "Prismatic Tour", live patch 19.2, 2026-12-15; 19.2 changed no
-//     XP, odds or pool): XP to reach levels 3-10 = 2/6/10/20/36/60/68/68, per
-//     https://wiki.leagueoflegends.com/en-us/TFT:Experience (page last edited
-//     Feb 2026, so possibly stale). 2 passive XP per round, 4 XP for 4 gold.
-//   - Gold (same patch), per https://wiki.leagueoflegends.com/en-us/TFT:Gold:
-//     base income 5, interest 1 per 10 gold held (max 5), win/loss streak
-//     3-4: +1, 5: +2, 6+: +3.
-//   - UNVERIFIED for Set 19: shop odds and pool sizes. The wiki page is empty and
-//     the 19.x patch notes don't list them; the values below are the community
-//     tables cited above until official figures are found.
+// Mechanics and their sources: Set 19 "Prismatic Tour", live patch 19.2
+// (2026-12-15), verified Dec 2026. Re-check at patch 19.3 (6 Jan 2027).
+//   - Shop odds and pool sizes: https://noxutft.com/tft-shop-odds and
+//     https://tftclimb.com/en/cheatsheet/tft-shop-odds (game data 2026-12-18).
+//     Level 7 is 16/30/43/10/1 (the wiki's 19/30/40 row is stale). Pool, copies
+//     each x distinct champions: 1-cost 30x15, 2-cost 25x18, 3-cost 18x16,
+//     4-cost 10x22, 5-cost 9x19, 7-cost 9x4. 7-costs are unlock-gated: once a
+//     player has unlocked them they roll in the 5-cost column, weighted by
+//     copies left. Distinct counts here come from the roster in use.
+//   - XP to reach levels 3-10 = 2/6/10/20/36/60/68/68
+//     (https://wiki.leagueoflegends.com/en-us/TFT:Experience); 2 passive XP per
+//     round, 4 XP for 4 gold.
+//   - Gold: base income 5, interest 1 per 10 gold held (max 5)
+//     (https://wiki.leagueoflegends.com/en-us/TFT:Gold). Win/loss streak gold
+//     2-4: +1, 5: +2, 6+: +3, starting at a streak of 2 (the wiki's 3-4 is
+//     stale), plus +1 gold for winning a PvP round.
 //   - Double Up: the team shares one health pool; player damage is the solo
 //     value halved, rounded down, minimum 1 (League of Legends Wiki, "TFT:Double
 //     Up"). Starting team HP 100 and the stage damage values below are
@@ -32,12 +31,14 @@ export const SHOP_ODDS = {
   4: [0.55, 0.30, 0.15, 0, 0],
   5: [0.45, 0.33, 0.20, 0.02, 0],
   6: [0.30, 0.40, 0.25, 0.05, 0],
-  7: [0.19, 0.30, 0.40, 0.10, 0.01],
+  7: [0.16, 0.30, 0.43, 0.10, 0.01],
   8: [0.15, 0.20, 0.32, 0.30, 0.03],
   9: [0.10, 0.17, 0.25, 0.33, 0.15],
   10: [0.05, 0.10, 0.20, 0.40, 0.25],
 };
-export const POOL_COPIES = { 1: 30, 2: 25, 3: 18, 4: 10, 5: 9 };
+export const POOL_COPIES = { 1: 30, 2: 25, 3: 18, 4: 10, 5: 9, 7: 9 };
+export const DISTINCT = { 1: 15, 2: 18, 3: 16, 4: 22, 5: 19, 7: 4 }; // Set 19 reference counts
+export const PVP_WIN_GOLD = 1;
 export const XP_TO_NEXT = { 1: 2, 2: 2, 3: 6, 4: 10, 5: 20, 6: 36, 7: 60, 8: 68, 9: 68 };
 export const XP_PER_BUY = 4;
 export const XP_COST = 4;
@@ -80,7 +81,7 @@ export const randomSeed = () => Math.random().toString(36).slice(2, 8);
 export const interest = (gold) => Math.min(5, Math.floor(Math.max(0, gold) / 10));
 export function streakGold(streak) {
   const n = Math.abs(streak || 0);
-  return n >= 6 ? 3 : n === 5 ? 2 : n >= 3 ? 1 : 0;
+  return n >= 6 ? 3 : n === 5 ? 2 : n >= 2 ? 1 : 0;
 }
 export function baseIncome(stage, round) {
   if (stage === 1) return round === 4 ? 3 : 2;
@@ -120,7 +121,7 @@ export const label = (rd) => `${rd.stage}-${rd.round}`;
 
 export function makePool(roster) {
   const pool = new Map();
-  for (const u of roster) pool.set(u.name, POOL_COPIES[u.cost]);
+  for (const u of roster) if (POOL_COPIES[u.cost]) pool.set(u.name, POOL_COPIES[u.cost]);
   return pool;
 }
 
@@ -143,10 +144,14 @@ function pickTier(odds, available, rng) {
 }
 
 // One shop: each slot picks a cost tier by the level's odds, then a champion
-// of that tier weighted by copies left in the shared pool.
-export function drawShop(level, pool, roster, rng) {
+// of that tier weighted by copies left in the shared pool. With `sevens`
+// (unlocked), 7-costs join the 5-cost column.
+export function drawShop(level, pool, roster, rng, { sevens = false } = {}) {
   const byCost = [[], [], [], [], []];
-  for (const u of roster) byCost[u.cost - 1].push(u);
+  for (const u of roster) {
+    if (u.cost >= 1 && u.cost <= 5) byCost[u.cost - 1].push(u);
+    else if (u.cost === 7 && sevens) byCost[4].push(u);
+  }
   const shop = [];
   for (let s = 0; s < SHOP_SLOTS; s++) {
     const avail = byCost.map((us) => us.reduce((n, u) => n + (pool.get(u.name) || 0), 0));
@@ -353,10 +358,17 @@ export function roll(p, game) {
   if (p.gold < ROLL_COST) return false;
   p.gold -= ROLL_COST;
   p.rolls += 1;
-  p.shop = drawShop(p.level, game.pool, game.roster, game.rng);
+  p.shop = drawShop(p.level, game.pool, game.roster, game.rng, { sevens: !!p.unlocked7 });
   if (!p.manual || p.auto) autoBuy(p, game);
   return true;
 }
+// 7-costs are unlock-gated per player; once unlocked they roll in the
+// 5-cost column. (What unlocks them in the live game is not modelled.)
+export function unlockSevens(p) {
+  p.unlocked7 = true;
+  return p;
+}
+
 export function buyXp(p) {
   if (p.gold < XP_COST || p.level >= 10) return false;
   p.gold -= XP_COST;
@@ -498,7 +510,7 @@ export function rosterFromGames(games = []) {
   const set = Math.max(...gs.map((g) => g.set));
   const m = new Map();
   for (const g of gs.filter((x) => x.set === set)) {
-    for (const p of Object.values(g.players)) for (const u of p.units || []) if (u.cost >= 1 && u.cost <= 5) m.set(cleanName(u.name), u.cost);
+    for (const p of Object.values(g.players)) for (const u of p.units || []) if ((u.cost >= 1 && u.cost <= 5) || u.cost === 7) m.set(cleanName(u.name), u.cost);
   }
   const roster = [...m].map(([name, cost]) => ({ name, cost }));
   const perCost = [1, 2, 3, 4, 5].map((c) => roster.filter((u) => u.cost === c).length);
@@ -670,7 +682,7 @@ export function startRound(game) {
     p.lastIncome = inc;
     p.gold += inc.base + inc.interest + inc.streak;
     addXp(p, 2);
-    p.shop = drawShop(p.level, game.pool, game.roster, game.rng);
+    p.shop = drawShop(p.level, game.pool, game.roster, game.rng, { sevens: !!p.unlocked7 });
     if (!p.manual || p.auto) autoBuy(p, game);
   }
   const me = you(game);
@@ -697,7 +709,10 @@ function fight(game, a, b, rd, ghost = false) {
   const pa = 1 / (1 + Math.exp(-(game.calib.beta || 1) * d));
   const aWins = game.rng.next() < pa;
   const [w, l] = aWins ? [a, b] : [b, a];
-  if (!ghost || w === a) w.streak = w.streak > 0 ? w.streak + 1 : 1;
+  if (!ghost || w === a) {
+    w.streak = w.streak > 0 ? w.streak + 1 : 1;
+    w.gold += PVP_WIN_GOLD;
+  }
   if (!ghost || l === a) l.streak = l.streak < 0 ? l.streak - 1 : -1;
   const survivors = 1 + game.rng.int(Math.max(1, Math.min(w.level, 1 + Math.round(Math.abs(d) * 2))));
   const dmg = Math.max(1, Math.floor((STAGE_DAMAGE[rd.stage] + survivors) / 2));

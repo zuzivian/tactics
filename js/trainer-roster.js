@@ -11,6 +11,9 @@
 // tutorial sets. The build can override it with TFT_SET.
 export const TFT_SET = 19;
 
+// Shop costs: 1-5, plus unlock-gated 7-costs (Set 19).
+export const validCost = (c) => (c >= 1 && c <= 5) || c === 7;
+
 export const TIER_NAMES = { 0: 'inactive', 1: 'bronze', 2: 'silver', 3: 'gold', 4: 'prismatic' };
 
 const setNum = (id) => {
@@ -35,7 +38,7 @@ function traitsFromEffects(effects = []) {
 export function rosterFromDdragon(champJson, traitJson, { set = TFT_SET } = {}) {
   // Only TFT<set>_ ids: Data Dragon also ships older, event and PBE entries.
   const prefix = new RegExp(`^TFT${set}_`, 'i');
-  const champs = Object.values(champJson?.data || {}).filter((e) => e?.name && e.tier >= 1 && e.tier <= 5 && prefix.test(e.id || ''));
+  const champs = Object.values(champJson?.data || {}).filter((e) => e?.name && validCost(e.tier) && prefix.test(e.id || ''));
   if (!champs.length) return null;
   const traitById = new Map();
   for (const t of Object.values(traitJson?.data || {})) if (prefix.test(t?.id || '')) traitById.set(t.id, t);
@@ -92,7 +95,7 @@ const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 export function rosterFromCdragon(json, { set = TFT_SET } = {}) {
   const sets = json?.setData ?? json?.sets;
   const list = Array.isArray(sets) ? sets : Object.values(sets || {});
-  const real = (c) => c && typeof c.name === 'string' && c.name && isNum(c.cost) && c.cost >= 1 && c.cost <= 5 && Array.isArray(c.traits) && c.traits.length;
+  const real = (c) => c && typeof c.name === 'string' && c.name && isNum(c.cost) && validCost(c.cost) && Array.isArray(c.traits) && c.traits.length;
   const num = (s) => Number(s.number ?? s.set ?? 0) || 0;
   // Entries of the pinned set only; the standard mutator ("TFTSet19") beats
   // event, revival, tutorial or PvE variants of the same number.
@@ -146,7 +149,7 @@ export function rosterFromGames(games = [], { set = TFT_SET } = {}) {
   const traitBoards = new Map();
   const tiers = new Map(); // trait -> Map(tier -> min units)
   for (const p of boards) {
-    const names = new Set((p.units || []).filter((u) => u.cost >= 1 && u.cost <= 5).map((u) => { cost.set(u.name, u.cost); return u.name; }));
+    const names = new Set((p.units || []).filter((u) => validCost(u.cost)).map((u) => { cost.set(u.name, u.cost); return u.name; }));
     const active = new Set();
     for (const t of p.traits || []) {
       if (!t.name || !(t.tier >= 1)) continue;
