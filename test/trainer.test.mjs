@@ -44,8 +44,12 @@ test('interest: 1 per 10 gold, capped at 5', () => {
   assert.deepEqual([0, 9, 10, 19, 20, 49, 50, 99].map(interest), [0, 0, 1, 1, 2, 4, 5, 5]);
 });
 
-test('streak gold: 2-3 +1, 4 +2, 5+ +3, either direction', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 9, -2, -4, -6].map(streakGold), [0, 0, 1, 1, 2, 3, 3, 1, 2, 3]);
+test('streak gold (Set 19, TFT:Gold): 3-4 +1, 5 +2, 6+ +3, either direction', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 9, -2, -3, -5, -7].map(streakGold), [0, 0, 0, 1, 1, 2, 3, 3, 0, 1, 2, 3]);
+});
+
+test('XP to reach levels 3-10 matches TFT:Experience: 2/6/10/20/36/60/68/68', () => {
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9].map((l) => XP_TO_NEXT[l]), [2, 6, 10, 20, 36, 60, 68, 68]);
 });
 
 test('base income by round', () => {
