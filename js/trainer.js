@@ -73,7 +73,7 @@ async function boot() {
   const state = { as: slugs.includes(params.get('as')) ? params.get('as') : slugs[0], game: null, runs: loadRuns(), recorded: false, sel: null, scout: null };
 
   $('#calib').textContent = `${note}Calibrated from ${calib.n} player-games (Double Up together, revival queues excluded): combat sharpness β ${calib.beta}${calib.fitted !== calib.beta ? ` (fit ${calib.fitted}, clamped)` : ''}. `
-    + `Champion pool: Set ${set ?? '?'}, ${roster.length} champions (${full.source}).`;
+    + `Champion pool: Set ${set ?? '?'}, ${roster.length} champions (${full.source}). Shop odds and pool sizes: unverified community values.`;
 
   function seg() {
     $('#as').innerHTML = slugs.map((s) => `<button type="button" data-k="${esc(s)}" aria-pressed="${s === state.as}">Play as ${esc(labelOf(s))}</button>`).join('');

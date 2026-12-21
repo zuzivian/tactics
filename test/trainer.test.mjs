@@ -450,17 +450,38 @@ test('Data Dragon roster: newest set, costs; traits and abilities when present',
   assert.equal(rosterFromDdragon({ data: {} }, {}), null);
 });
 
-test('CommunityDragon roster: newest set with traits, abilities and breakpoints', () => {
+test('CommunityDragon roster: current set, abilities, trait rows per breakpoint, defensive', () => {
+  const ch = (name, cost, traits, extra = {}) => ({ name, cost, traits, ...extra });
+  const five = (prefix) => [1, 2, 3, 4, 5].map((c) => ch(`${prefix}${c}`, c, ['Arc']));
   const json = { setData: [
-    { number: 18, champions: [{ name: 'Old', cost: 1, traits: ['X'] }], traits: [] },
-    { number: 19, champions: [{ name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Hit @Dmg@.' } }, { name: 'Golem', cost: 8, traits: [] }],
-      traits: [{ name: 'Arc', desc: 'Power', effects: [{ minUnits: 2, maxUnits: 3, style: 1 }, { minUnits: 4, maxUnits: 25000, style: 3 }] }] },
+    { number: 18, champions: five('Old'), traits: [] },
+    { number: 19, mutator: 'TFTSet19_Event', champions: five('Evt'), traits: [] },
+    { number: 19, mutator: 'TFTSet19', champions: [
+      ch('Ann', 1, ['Arc'], { ability: { name: 'Zap', desc: 'Deal <magicDamage>@Damage@</magicDamage> and gain @Shield*100@% shield, @Mystery@.', variables: [{ name: 'Damage', value: [0, 100, 150, 225] }, { name: 'Shield', value: [0.2, 0.2, 0.2] }] } }),
+      ...five('Ok'),
+      ch('Golem', 8, []),
+      ch('', 2, ['Arc']),
+      null,
+    ], traits: [
+      { name: 'Arc', desc: 'Arcanists gain power.<br><row>(@MinUnits@) @AP@ Ability Power</row><row>(@MinUnits@) @AP@ Ability Power</row>',
+        effects: [{ minUnits: 4, maxUnits: 25000, style: 3, variables: { AP: 50 } }, { minUnits: 2, maxUnits: 3, style: 1, variables: { AP: 20 } }] },
+      { name: 'Solo', desc: 'Alone: <expandRow>(@MinUnits@) +@Bonus*100@% damage</expandRow>', effects: [{ minUnits: 1, variables: { Bonus: 0.15 } }] },
+      { name: 'Broken', effects: 'nope' },
+    ] },
   ] };
   const r = rosterFromCdragon(json);
   assert.equal(r.set, 19);
-  assert.deepEqual(r.champions, [{ name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Hit ?.' } }]);
-  assert.deepEqual(r.traits[0].breakpoints.map((b) => [b.min, b.style]), [[2, 1], [4, 3]]);
+  assert.equal(r.champions.length, 6, 'only real champions of the TFTSet19 entry');
+  assert.ok(!r.champions.some((c) => c.name.startsWith('Evt')));
+  assert.deepEqual(r.champions[0], { name: 'Ann', cost: 1, traits: ['Arc'], ability: { name: 'Zap', desc: 'Deal 150 and gain 20% shield, ?.' } });
+  const arc = r.traits.find((t) => t.name === 'Arc');
+  assert.equal(arc.desc, 'Arcanists gain power.');
+  assert.deepEqual(arc.breakpoints, [{ min: 2, max: 3, style: 1, desc: '(2) 20 Ability Power' }, { min: 4, max: null, style: 3, desc: '(4) 50 Ability Power' }]);
+  assert.deepEqual(r.traits.find((t) => t.name === 'Solo').breakpoints[0].desc, '(1) +15% damage');
+  assert.deepEqual(r.traits.find((t) => t.name === 'Broken').breakpoints, []);
   assert.equal(rosterFromCdragon({}), null);
+  assert.equal(rosterFromCdragon({ setData: 'x' }), null);
+  assert.equal(rosterFromCdragon(null), null);
 });
 
 test('fallback roster: committed file matches the generator and covers every cost', () => {
@@ -521,4 +542,45 @@ test('build writes assets/tft/roster.js (or a null roster on failure)', async ()
   assert.ok(icons.ICONS.champion.ann, 'roster champions get icons too');
   assert.match(rosterSource(null, null), /ROSTER = null/);
   rmSync(dir, { recursive: true });
+});
+
+test('build: CommunityDragon roster when it answers, Data Dragon fields when it fails or is off', async () => {
+  const DD = {
+    'tft-champion': { data: { a: { id: 'TFT19_Ann', name: 'Ann', tier: 1, image: { full: 'a.png', group: 'tft-champion' } } } },
+    'tft-trait': { data: {} }, 'tft-item': { data: {} }, 'tft-augments': { data: {} },
+  };
+  const CD = { setData: [{ number: 19, champions: ['Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Fi', 'Gu', 'Ha', 'Io', 'Jo', 'Ki', 'Lu', 'Mo', 'Ny', 'Ox', 'Pi', 'Qu', 'Ra', 'Si', 'Ty'].map((name, i) => ({ name, cost: (i % 5) + 1, traits: ['Arc'] })), traits: [{ name: 'Arc', effects: [{ minUnits: 2 }] }] }] };
+  const run = async (cdragon, env) => {
+    const dir = mkdtempSync(join(tmpdir(), 'tactics-cd-'));
+    mkdirSync(join(dir, 'data'));
+    writeFileSync(join(dir, 'data', 'sample-games.json'), JSON.stringify({ games: [] }));
+    const f = async (url) => {
+      if (url.includes('communitydragon')) { if (cdragon === 'fail') throw new Error('offline'); return { ok: true, json: async () => cdragon }; }
+      if (url.endsWith('/api/versions.json')) return { ok: true, json: async () => ['19.1.1'] };
+      const m = url.match(/data\/en_US\/(.+)\.json$/);
+      if (m) return { ok: true, json: async () => DD[m[1]] };
+      return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    };
+    const prev = process.env.TFT_ROSTER_CDRAGON;
+    if (env != null) process.env.TFT_ROSTER_CDRAGON = env; else delete process.env.TFT_ROSTER_CDRAGON;
+    try {
+      const res = await fetchIcons({ root: pathToFileURL(`${dir}/`), fetchImpl: f, log: () => {} });
+      const mod = await import(`${pathToFileURL(join(dir, 'assets/tft/roster.js'))}?${Math.random()}`);
+      return { res, roster: mod.ROSTER };
+    } finally {
+      if (prev == null) delete process.env.TFT_ROSTER_CDRAGON; else process.env.TFT_ROSTER_CDRAGON = prev;
+      rmSync(dir, { recursive: true });
+    }
+  };
+  const ok = await run(CD);
+  assert.equal(ok.res.ok, true);
+  assert.equal(ok.roster.source, 'CommunityDragon');
+  assert.equal(ok.roster.champions.length, 20);
+  const failed = await run('fail');
+  assert.equal(failed.res.ok, true, 'icons still succeed');
+  assert.equal(failed.roster.source, 'Data Dragon');
+  const off = await run(CD, '0');
+  assert.equal(off.roster.source, 'Data Dragon');
+  const thin = await run({ setData: [{ number: 19, champions: [{ name: 'Ann', cost: 1, traits: ['Arc'] }] }] });
+  assert.equal(thin.roster.source, 'Data Dragon');
 });
