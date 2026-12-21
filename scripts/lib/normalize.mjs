@@ -13,7 +13,10 @@ export function modeOf(info) {
   const type = String(info.tft_game_type || '').toLowerCase();
   if (type === 'pairs') return 'doubleup';
   if (type === 'turbo') return 'hyperroll';
-  return QUEUE[info.queue_id ?? info.queueId] || 'other';
+  const q = info.queue_id ?? info.queueId;
+  if (QUEUE[q]) return QUEUE[q];
+  if (q >= 6000 && q < 7000) return 'revival'; // Remix/Revival rotating sets
+  return 'other';
 }
 
 const PREFIX = /^(TFT|Set)\d*[a-z]?_/i;
@@ -32,7 +35,8 @@ export function prettyUnit(id = '') {
 }
 
 export function prettyTrait(id = '') {
-  return splitCamel(String(id).replace(PREFIX, '')) || String(id);
+  // some sets suffix trait ids with the set number (e.g. TFT19_DA_Illbeats19)
+  return splitCamel(String(id).replace(PREFIX, '').replace(/(?<=[A-Za-z])\d{2}$/, '')) || String(id);
 }
 
 export function prettyItem(id = '') {

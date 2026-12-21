@@ -9,10 +9,14 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 
 const state = { data: null, view: 'duo', ocPlayer: null, ocKind: 'traits', open: new Set() };
 
-const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' }) : '—');
+const fmtDate = (t) => {
+  if (!t) return '—';
+  const d = new Date(t);
+  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} '${String(d.getFullYear()).slice(2)}`;
+};
 const fmtDateTime = (t) => (t ? new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'date unknown');
 const placeChip = ui.placeBadge;
-const modeLabel = { doubleup: 'Double Up', ranked: 'Ranked', normal: 'Normal', hyperroll: 'Hyper Roll', other: 'Other' };
+const modeLabel = { doubleup: 'Double Up', ranked: 'Ranked', normal: 'Normal', hyperroll: 'Hyper Roll', revival: 'Revival', other: 'Other/event' };
 
 async function load() {
   const params = new URLSearchParams(location.search);
@@ -95,7 +99,7 @@ function renderHabits(games, players) {
       const shown = h.games.slice(0, 8);
       const more = h.games.length - shown.length;
       const links = shown.map((id) => `<button type="button" data-goto="${esc(id)}">${esc(shortDate.get(id) || id)}</button>`).join(', ');
-      return `<li class="${h.level}"><span class="tag">${h.level === 'warn' ? 'Fix' : 'Note'}</span>${esc(h.text)}<div class="ev">${h.k} of ${h.n} · ${links}${more > 0 ? ` +${more} more` : ''}</div></li>`;
+      return `<li class="${h.level}"><span class="tag">${{ warn: 'Fix', good: 'OK', info: 'Note' }[h.level]}</span>${esc(h.text)}<div class="ev">${h.k} of ${h.n} · ${links}${more > 0 ? ` +${more} more` : ''}</div></li>`;
     }).join('')
     : '<li>No patterns with enough evidence yet. Habits appear once there are at least a few games per rule.</li>';
   $('#habits').onclick = (e) => {
@@ -160,8 +164,11 @@ function renderTrend(games, slugs, players) {
   const all = series.flatMap((s) => s.pts);
   if (all.length < 2) { box.innerHTML = '<p class="note">Not enough dated games.</p>'; return; }
   const maxY = Math.max(...all.map((p) => p.max));
-  const t0 = Math.min(...all.map((p) => p.t)); const t1 = Math.max(...all.map((p) => p.t));
-  const X = (t) => m.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - m.l - m.r);
+  // x is game sequence (not calendar time) so idle months don't stretch the line
+  const times = [...new Set(all.map((p) => p.t))].sort((a, b) => a - b);
+  const idx = new Map(times.map((t, i) => [t, i]));
+  const t1 = Math.max(1, times.length - 1);
+  const X = (t) => m.l + ((idx.has(t) ? idx.get(t) : t) / t1) * (W - m.l - m.r);
   const Y = (o) => m.t + ((o - 1) / (maxY - 1)) * (H - m.t - m.b);
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Placement over time' }, box);
   for (let o = 1; o <= maxY; o++) {
@@ -171,8 +178,8 @@ function renderTrend(games, slugs, players) {
   }
   const ticks = 4;
   for (let i = 0; i <= ticks; i++) {
-    const t = t0 + ((t1 - t0) * i) / ticks;
-    el('text', { x: X(t), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === ticks ? 'end' : 'middle' }, svg).textContent = new Date(t).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
+    const t = times[Math.round((t1 * i) / ticks)];
+    el('text', { x: X(t), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === ticks ? 'end' : 'middle' }, svg).textContent = `${new Date(t).toLocaleDateString(undefined, { month: 'short' })} '${String(new Date(t).getFullYear()).slice(2)}`;
   }
   for (const s of series) {
     const color = `var(--${s.key})`;
@@ -186,7 +193,7 @@ function renderTrend(games, slugs, players) {
   const move = (ev) => {
     const r = svg.getBoundingClientRect();
     const vx = ((ev.clientX - r.left) / r.width) * W;
-    const tt = t0 + ((vx - m.l) / (W - m.l - m.r)) * (t1 - t0);
+    const tt = times[Math.max(0, Math.min(t1, Math.round(((vx - m.l) / (W - m.l - m.r)) * t1)))];
     const rows = series.map((s) => {
       let best = s.pts[0];
       for (const p of s.pts) if (Math.abs(p.t - tt) < Math.abs(best.t - tt)) best = p;
@@ -202,7 +209,7 @@ function renderTrend(games, slugs, players) {
   hit.addEventListener('click', (ev) => {
     const r = svg.getBoundingClientRect();
     const vx = ((ev.clientX - r.left) / r.width) * W;
-    const tt = t0 + ((vx - m.l) / (W - m.l - m.r)) * (t1 - t0);
+    const tt = times[Math.max(0, Math.min(t1, Math.round(((vx - m.l) / (W - m.l - m.r)) * t1)))];
     let best = all[0];
     for (const p of all) if (Math.abs(p.t - tt) < Math.abs(best.t - tt)) best = p;
     gotoGame(best.id);
@@ -269,7 +276,9 @@ function renderOutcomes(games) {
     ? `<table><thead><tr><th>${label}</th><th class="num">Games</th><th class="num">Avg place</th><th class="num">Top half</th></tr></thead><tbody>${
       rows.map((r) => `<tr><td>${ocName(r.name)}</td><td class="num">${r.n}</td><td class="num">${r.avg}</td><td class="num">${r.topHalf}/${r.n}</td></tr>`).join('')
     }</tbody></table>`
-    : '<p class="note" style="margin:0">Nothing with 3+ games in this view yet.</p>';
+    : `<p class="note" style="margin:0">${state.ocKind === 'augments' && !games.some((g) => Object.values(g.players).some((p) => p.augments.length))
+      ? 'Riot\'s match data for these games doesn\'t include augments, so there is nothing to compare.'
+      : 'Nothing with 3+ games in this view yet.'}</p>`;
 }
 
 function ocName(name) {

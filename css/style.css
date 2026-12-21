@@ -25,6 +25,7 @@
   --allison: #ff8f55;
   --team: #c8aa6e;
   --warn: #f0a050;
+  --good: #6fd08a;
   --warn-bg: #2a1f14;
   --info-bg: #123048;
   --grid: #1c3550;
@@ -145,6 +146,8 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 .habits li { border-left: 3px solid var(--teal); padding: 8px 12px; }
 .habits li.warn { border-left-color: var(--warn); }
 .habits .tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--teal); margin-right: 6px; }
+.habits li.good { border-left-color: var(--good); }
+.habits li.good .tag { color: var(--good); }
 .habits li.warn .tag { color: var(--warn); }
 .habits .ev { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .habits .ev button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
