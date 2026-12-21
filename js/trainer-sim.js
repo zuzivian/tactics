@@ -163,7 +163,15 @@ export const STAR_MULT = { 1: 1, 2: 2.2, 3: 5 };
 export const starOf = (copies) => (copies >= 9 ? 3 : copies >= 3 ? 2 : 1);
 export const unitPower = (cost, star) => (1 + 0.9 * (cost - 1)) * STAR_MULT[star];
 
+export const BOARD_ROWS = 4;
+export const BOARD_COLS = 7;
+const view = (u) => ({ id: u.id, name: u.name, cost: u.cost, star: u.star, copies: 3 ** (u.star - 1), power: unitPower(u.cost, u.star), loc: u.loc });
+
 export function boardUnits(p) {
+  if (p.manual) {
+    const vs = p.units.map(view).sort((a, b) => b.power - a.power || b.cost - a.cost);
+    return { board: vs.filter((u) => u.loc.t === 'board'), bench: vs.filter((u) => u.loc.t === 'bench') };
+  }
   const us = [];
   for (const [name, copies] of p.copies) {
     if (copies <= 0) continue;
@@ -180,10 +188,116 @@ export function strength(p) {
 
 function give(p, unit) {
   p.costOf.set(unit.name, unit.cost);
+  if (p.manual) {
+    const i = freeBench(p);
+    if (i < 0 && !wouldStarUp(p, unit.name)) return false;
+    p.units.push({ id: p.nextId++, name: unit.name, cost: unit.cost, star: 1, loc: { t: 'bench', i } });
+    starUp(p);
+    syncCopies(p);
+    return true;
+  }
   p.copies.set(unit.name, (p.copies.get(unit.name) || 0) + 1);
+  return true;
+}
+
+// ---- manual board (the human player) --------------------------------------
+// Units are instances with a location: bench slot 0-8 or a board hex (r, c).
+// Position on the board is cosmetic; strength counts board units (up to
+// level), and open slots are auto-filled from the bench before each fight.
+
+export const unitsAt = (p, t) => p.units.filter((u) => u.loc.t === t);
+export function freeBench(p) {
+  for (let i = 0; i < BENCH; i++) if (!p.units.some((u) => u.loc.t === 'bench' && u.loc.i === i)) return i;
+  return -1;
+}
+function freeHex(p) {
+  for (let r = BOARD_ROWS - 1; r >= 0; r--) {
+    for (let c = 0; c < BOARD_COLS; c++) if (!p.units.some((u) => u.loc.t === 'board' && u.loc.r === r && u.loc.c === c)) return { t: 'board', r, c };
+  }
+  return null;
+}
+const wouldStarUp = (p, name) => p.units.filter((u) => u.name === name && u.star === 1).length >= 2;
+export function syncCopies(p) {
+  p.copies = new Map();
+  for (const u of p.units) p.copies.set(u.name, (p.copies.get(u.name) || 0) + 3 ** (u.star - 1));
+}
+
+// Three copies of the same unit and star merge into one of the next star. The
+// kept unit is one already on the board if any, so the board stays put.
+export function starUp(p) {
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (const star of [1, 2]) {
+      const groups = new Map();
+      for (const u of p.units) if (u.star === star) groups.set(u.name, [...(groups.get(u.name) || []), u]);
+      for (const [, us] of groups) {
+        if (us.length < 3) continue;
+        const three = us.sort((a, b) => (b.loc.t === 'board') - (a.loc.t === 'board') || (a.loc.i ?? 0) - (b.loc.i ?? 0)).slice(0, 3);
+        const keep = three[0];
+        p.units = p.units.filter((u) => u === keep || !three.includes(u));
+        keep.star += 1;
+        if (keep.loc.t === 'bench' && keep.loc.i < 0) keep.loc = { t: 'bench', i: freeBench(p) };
+        merged = true;
+      }
+    }
+  }
+  for (const u of p.units) if (u.loc.t === 'bench' && u.loc.i < 0) u.loc = { t: 'bench', i: freeBench(p) };
+}
+
+export function buyShop(p, game, i) {
+  const u = p.shop[i];
+  if (!u || p.gold < u.cost || (game.pool.get(u.name) || 0) <= 0) return false;
+  if (freeBench(p) < 0 && !wouldStarUp(p, u.name)) return false;
+  game.pool.set(u.name, game.pool.get(u.name) - 1);
+  p.gold -= u.cost;
+  give(p, u);
+  p.shop[i] = null;
+  p.bought = (p.bought || 0) + 1;
+  return true;
+}
+
+// Sell value: a 1-star sells for its cost; upgraded units for their copies'
+// cost minus 1 (1-costs lose nothing).
+export const sellValue = (u) => (u.star === 1 || u.cost === 1 ? u.cost * 3 ** (u.star - 1) : u.cost * 3 ** (u.star - 1) - 1);
+export function sellUnit(p, game, id) {
+  const u = p.units.find((x) => x.id === id);
+  if (!u) return false;
+  p.units = p.units.filter((x) => x !== u);
+  p.gold += sellValue(u);
+  game.pool.set(u.name, (game.pool.get(u.name) || 0) + 3 ** (u.star - 1));
+  syncCopies(p);
+  return true;
+}
+
+// Move a unit to a bench slot or board hex; swaps with whatever is there.
+// A unit can't join the board when it already holds `level` units.
+export function moveUnit(p, id, loc) {
+  const u = p.units.find((x) => x.id === id);
+  if (!u) return false;
+  const same = (a, b) => a.t === b.t && (a.t === 'bench' ? a.i === b.i : a.r === b.r && a.c === b.c);
+  if (loc.t === 'bench' && (loc.i < 0 || loc.i >= BENCH)) return false;
+  if (loc.t === 'board' && (loc.r < 0 || loc.r >= BOARD_ROWS || loc.c < 0 || loc.c >= BOARD_COLS)) return false;
+  const other = p.units.find((x) => x !== u && same(x.loc, loc));
+  if (loc.t === 'board' && u.loc.t === 'bench' && !other && unitsAt(p, 'board').length >= p.level) return false;
+  if (other) other.loc = { ...u.loc };
+  u.loc = { ...loc };
+  return true;
+}
+
+// Before a fight: field the strongest bench units into open board slots.
+export function autoField(p) {
+  if (!p.manual) return;
+  while (unitsAt(p, 'board').length < p.level) {
+    const bench = unitsAt(p, 'bench').sort((a, b) => unitPower(b.cost, b.star) - unitPower(a.cost, a.star));
+    const hex = freeHex(p);
+    if (!bench.length || !hex) break;
+    bench[0].loc = hex;
+  }
 }
 
 function trimBench(p, pool) {
+  if (p.manual) return;
   // Keep at most level + BENCH distinct champions: sell the weakest singles.
   while (p.copies.size > p.level + BENCH) {
     const { bench } = boardUnits(p);
@@ -199,6 +313,18 @@ function trimBench(p, pool) {
 // buy copies of what you hold (toward 2- and 3-stars), fill open board slots,
 // and on reroll lines collect units of the focus cost.
 export function autoBuy(p, game) {
+  if (p.manual) {
+    // Autoplay for the human seat (tests and baselines only).
+    const minCost = Math.max(1, Math.min(4, p.level - 4));
+    for (let i = 0; i < p.shop.length; i++) {
+      const u = p.shop[i];
+      if (!u) continue;
+      const own = p.copies.get(u.name) || 0;
+      if ((own > 0 && own < 9) || (p.copies.size < p.level && u.cost >= minCost)) buyShop(p, game, i);
+    }
+    autoField(p);
+    return;
+  }
   const minSlotCost = Math.max(1, Math.min(4, p.level - 4));
   for (let i = 0; i < p.shop.length; i++) {
     const u = p.shop[i];
@@ -222,7 +348,7 @@ export function roll(p, game) {
   p.gold -= ROLL_COST;
   p.rolls += 1;
   p.shop = drawShop(p.level, game.pool, game.roster, game.rng);
-  autoBuy(p, game);
+  if (!p.manual || p.auto) autoBuy(p, game);
   return true;
 }
 export function buyXp(p) {
@@ -236,6 +362,10 @@ export function buyXp(p) {
 // Send one spare copy to your partner: a champion they hold that is on your
 // bench, or extra copies beyond what your board uses.
 export function spareFor(p, partner) {
+  if (p.manual) {
+    const cand = unitsAt(p, 'bench').filter((u) => u.star === 1 && (partner.copies.get(u.name) || 0) > 0 && (partner.copies.get(u.name) || 0) < 9);
+    return cand.sort((a, b) => b.cost - a.cost)[0] || null;
+  }
   const { board, bench } = boardUnits(p);
   const onBoard = new Set(board.map((u) => u.name));
   const cand = [...bench, ...board.filter((u) => u.copies > 3 && u.copies < 9 && u.star === 2)]
@@ -247,8 +377,13 @@ export function spareFor(p, partner) {
 export function sendSpare(p, partner) {
   const u = spareFor(p, partner);
   if (!u) return null;
-  p.copies.set(u.name, p.copies.get(u.name) - 1);
-  if (p.copies.get(u.name) <= 0) p.copies.delete(u.name);
+  if (p.manual) {
+    p.units = p.units.filter((x) => x.id !== u.id);
+    syncCopies(p);
+  } else {
+    p.copies.set(u.name, p.copies.get(u.name) - 1);
+    if (p.copies.get(u.name) <= 0) p.copies.delete(u.name);
+  }
   give(partner, { name: u.name, cost: u.cost });
   p.sent += 1;
   return u.name;
@@ -472,7 +607,7 @@ function makePlayer(id, name, team, style, roster, extra = {}) {
 export function newGame({ seed = randomSeed(), roster = DEFAULT_ROSTER, calib = { offsets: {}, beta: 1 }, partnerHabits = {}, you = 'You', partner = 'Partner' } = {}) {
   const rng = makeRng(seed);
   const players = [
-    makePlayer('you', you, 0, 'human', roster),
+    makePlayer('you', you, 0, 'human', roster, { manual: true, units: [], nextId: 1, bought: 0 }),
     makePlayer('partner', partner, 0, 'partner', roster, { habits: partnerHabits }),
     makePlayer('o1', 'Standard', 1, 'standard', roster),
     makePlayer('o2', 'Fast 8', 1, 'fast8', roster),
@@ -503,6 +638,7 @@ function carousel(game) {
     const opts = game.roster.filter((u) => u.cost <= cost && (game.pool.get(u.name) || 0) > 0);
     if (!opts.length) continue;
     const u = game.rng.pick(opts);
+    if (p.manual && freeBench(p) < 0 && !wouldStarUp(p, u.name)) continue;
     game.pool.set(u.name, game.pool.get(u.name) - 1);
     give(p, u);
     trimBench(p, game.pool);
@@ -529,7 +665,7 @@ export function startRound(game) {
     p.gold += inc.base + inc.interest + inc.streak;
     addXp(p, 2);
     p.shop = drawShop(p.level, game.pool, game.roster, game.rng);
-    autoBuy(p, game);
+    if (!p.manual || p.auto) autoBuy(p, game);
   }
   const me = you(game);
   const ctx = { idx, hp: game.teams[0].hp, offsets: game.calib.offsets };
@@ -568,6 +704,7 @@ export function endRound(game) {
   if (game.over || !game.turn) return null;
   const rd = current(game);
   const me = you(game);
+  autoField(me);
   const t = game.turn;
   const did = { xpBuys: me.xpBuys - t.xp0, rolls: me.rolls - t.rolls0, sent: me.sent - t.sent0 };
   game.history.push({
@@ -627,6 +764,7 @@ export function debrief(game) {
 // follows the benchmark, 'hold' never spends.
 export function autoplay(game, policy = 'standard') {
   const me = you(game);
+  me.auto = policy !== 'hold';
   while (!game.over) {
     const t = startRound(game);
     if (!t) break;

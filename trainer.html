@@ -7,6 +7,7 @@
   <meta name="description" content="Out-of-game Double Up econ run simulator.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/trainer.css">
 </head>
 <body>
   <header class="site">
@@ -22,12 +23,11 @@
 
   <main class="wrap">
     <h1>Econ run trainer</h1>
-    <p class="sub">Play a whole Double Up game, decision by decision: each round, roll, buy XP, hold, or send a spare unit to your partner. Shops, pool, income and fights are simulated; at the end you see where you left a strong player's line. Practice between games only: it never runs during a real game.</p>
+    <p class="sub">Play a whole Double Up game, decision by decision: buy from the shop, roll, buy XP, place units, send spares to your partner. Fights are simulated as odds, with no battle animation. Practice between games only: it never runs during a real game.</p>
 
     <div class="controls">
       <div class="seg" id="as" role="group" aria-label="Who you play"></div>
       <form id="seedform" class="seg">
-        <label class="sr" for="seed">Seed</label>
         <input id="seed" name="seed" autocomplete="off" spellcheck="false" size="8" aria-label="Seed">
         <button type="submit">Play seed</button>
         <button type="button" id="newrun">New run</button>
@@ -35,41 +35,64 @@
     </div>
     <p class="note" id="calib"></p>
 
-    <section id="play" aria-label="Current round">
-      <div class="tiles" id="tiles" aria-live="polite"></div>
-
-      <h2>Your call</h2>
-      <div class="tiles" id="actions" role="group" aria-label="Actions this round">
-        <button type="button" class="tile" id="roll"><div class="k">Press D</div><div class="v">Roll</div><div class="d">2 gold, new shop</div></button>
-        <button type="button" class="tile" id="xp"><div class="k">Press F</div><div class="v">Buy XP</div><div class="d">4 gold, 4 XP</div></button>
-        <button type="button" class="tile" id="send"><div class="k">Press S</div><div class="v">Send</div><div class="d"></div></button>
-        <button type="button" class="tile" id="end"><div class="k">Press E or Enter</div><div class="v">End round</div><div class="d">fight, then next round</div></button>
+    <div class="arena" id="play">
+      <div class="left">
+        <section class="panel" aria-label="Stage">
+          <h3>Stage</h3>
+          <div id="stage"></div>
+        </section>
+        <section class="panel" aria-live="polite" aria-label="Last combat">
+          <h3>Last combat</h3>
+          <div id="banner"></div>
+        </section>
       </div>
-      <p class="note" id="did" aria-live="polite"></p>
 
-      <div class="detail-grid">
-        <div class="pc-nat"><h4>Your board</h4><div id="board"></div>
-          <p class="chips">Shop (copies of what you hold and units for open slots are bought for you):</p><div id="shop"></div>
+      <section class="table" aria-label="Your board">
+        <div class="hexboard" id="hexboard" role="grid" aria-label="Board (4 by 7). Position is cosmetic."></div>
+        <div class="bench" id="bench" role="group" aria-label="Bench (9 slots)"></div>
+        <div class="selbar" id="selbar" aria-live="polite"></div>
+        <div class="hud" id="hud" aria-live="polite"></div>
+        <div class="shopbar">
+          <div class="shopbtns">
+            <button type="button" class="btn" id="roll">Reroll <small>2 gold · D</small></button>
+            <button type="button" class="btn" id="xp">Buy XP <small>4 gold · F</small></button>
+          </div>
+          <div class="shop" id="shop" role="group" aria-label="Shop: press 1 to 5 to buy"></div>
         </div>
-        <div class="pc-allison"><h4>Partner</h4><div id="partner"></div></div>
+        <div class="roundbar">
+          <p class="note" id="did" aria-live="polite"></p>
+          <button type="button" class="btn primary" id="end">End round <small>fight · E or Enter</small></button>
+        </div>
+      </section>
+
+      <div class="right">
+        <section class="panel" aria-label="Lobby">
+          <h3>Lobby</h3>
+          <ol class="ladder" id="ladder"></ol>
+        </section>
+        <section class="panel" aria-label="Partner">
+          <h3 id="pt-name">Partner</h3>
+          <div id="partner"></div>
+          <button type="button" class="btn" id="send">Send <small>S</small></button>
+        </section>
       </div>
-
-      <h2>Last fights</h2>
-      <div id="log" aria-live="polite"></div>
-
-      <h2>Lobby</h2>
-      <div class="card scroll" id="lobby"></div>
-      <p class="note">Opponent styles (hover a name): standard ×2, fast 8, reroll at 6, reroll at 7, loss streak. They roll from the same shared pool as you.</p>
-    </section>
+    </div>
 
     <section id="debrief" hidden aria-live="polite"></section>
 
+    <h2>How to play</h2>
+    <ul class="note">
+      <li>Click a shop card (or press 1 to 5) to buy it onto the bench. Three copies star up automatically: 3 make a 2-star, and 3 two-stars make a 3-star.</li>
+      <li>Click a unit, then a board hex or bench slot, to move it, or drag it. You can field as many units as your level. Empty board slots are filled from the bench before each fight. Where a unit stands is cosmetic: strength comes from the units, their stars and your level.</li>
+      <li>To sell, select a unit and press Sell (or X), or drag it onto the shop.</li>
+      <li>Keys: D reroll, F buy XP, 1 to 5 buy, S send to partner, X sell, Esc deselect, E or Enter end round.</li>
+    </ul>
     <h2>How it's simulated</h2>
     <ul class="note">
       <li>Shop odds by level, pool copies per cost (30/25/18/10/9), XP costs, interest (1 per 10, max 5), streak gold and Double Up's shared, halved player damage. Sources are cited in <code>js/trainer-sim.js</code>; Riot doesn't publish one official table.</li>
-      <li>Every roll draws from the shared pool, and opponents buy from it too. Board strength comes from your level and the 2- and 3-stars you find. A fight is a coin flip weighted by the strength gap, with the weighting fitted to your own games.</li>
+      <li>Every roll draws from the shared pool, and the six AI opponents (standard ×2, fast 8, reroll at 6, reroll at 7, loss streak) buy from it too. A fight is a coin flip weighted by the strength gap, with the weighting fitted to your own games.</li>
       <li>Your partner plays from their real habits: their level curve and how much gold they tend to keep while the team is low.</li>
-      <li>No positioning, items or augments. Runs and placements stay in this browser only.</li>
+      <li>No positioning effects, items or augments. Runs and placements stay in this browser only.</li>
     </ul>
   </main>
 
